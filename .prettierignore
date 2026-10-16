@@ -3,3 +3,6 @@
 
 # Test fixtures, some intentionally malformed for negative tests.
 **/testdata/**
+
+# Agent worktrees are full checkouts of this repository.
+.claude/worktrees/
