@@ -10,26 +10,19 @@ vars:
   PRETTIER_CONFIG: ./.prettierrc.yaml
   PRETTIER_PATTERNS: '"*.yaml" "*.md" "*.json" "**/*.yaml" "**/*.md" "**/*.json"'
 
-# `sources` lets Task skip prettier entirely when no formattable file changed.
-# The globs mirror PRETTIER_PATTERNS, and the `exclude:` entries mirror
-# .prettierignore (which Task does not read); .prettierignore and the config
-# itself are sources too, so editing either re-runs prettier. `exclude:` must
-# follow the positive globs it negates.
+# Neither task declares `sources`, and neither passes prettier's --cache.
+# prettier matches dotfiles and dot directories such as .github/, but Task's
+# `sources` globs skip them. The glob patterns that reach them walk the
+# .devbox symlinks into the Nix store for seconds. prettier's --cache records
+# a file that fails to parse as formatted, so a second --check passes it.
+# An uncached prettier run takes less than a second.
 tasks:
   lint:
     desc: Lints YAML, JSON, and Markdown formatting with prettier
-    sources: &prettier-sources
-      - "**/*.yaml"
-      - "**/*.md"
-      - "**/*.json"
-      - .prettierignore
-      - exclude: "**/dagger.json"
-      - exclude: "**/testdata/**"
     cmds:
       - prettier --config {{.PRETTIER_CONFIG}} --check {{.PRETTIER_PATTERNS}}
 
   format:
     desc: Formats YAML, JSON, and Markdown with prettier
-    sources: *prettier-sources
     cmds:
       - prettier --config {{.PRETTIER_CONFIG}} -w {{.PRETTIER_PATTERNS}}
