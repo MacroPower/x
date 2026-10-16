@@ -69,7 +69,7 @@ sources.
 
 - `ffmpeg_test.go` has one real-ffmpeg test named with `Integration`. The
   unit-only target (`task go:test`) runs `-skip Integration` and excludes it,
-  while the aggregate `task test` also runs it through `go:test:integration`.
+  while the aggregate `task test` also runs it through `go:test:all`.
   It generates a clip with ffmpeg and decodes it, skipping if ffmpeg is absent.
 - `TestNewFFmpegSourceReportsMissingFFmpeg` uses `t.Setenv`, which is
   incompatible with `t.Parallel`, so it carries a `//nolint:paralleltest`.

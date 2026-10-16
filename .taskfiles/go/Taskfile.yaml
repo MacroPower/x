@@ -125,6 +125,15 @@ tasks:
     cmds:
       - go test -timeout={{.TEST_TIMEOUT}} -run {{.INTEGRATION_PATTERN}} -race {{.GO_PKGS}}
 
+  # test:all is the union of test and test:integration in one `go test` run.
+  # Two runs each load every package and link every race-enabled test
+  # binary that changed, so one run finishes sooner. CI keeps the two tasks
+  # separate to report them as separate checks.
+  test:all:
+    desc: Runs all Go tests (unit and integration) with the race detector
+    cmds:
+      - go test -timeout={{.TEST_TIMEOUT}} -race {{.GO_PKGS}}
+
   test:cover:
     desc: Runs all Go tests with coverage profiling
     summary: |
