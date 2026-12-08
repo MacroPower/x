@@ -3,7 +3,7 @@ module go.jacobcolvin.com/x/jsonschema
 go 1.27.0
 
 require (
-	github.com/google/jsonschema-go v0.4.3
+	github.com/google/jsonschema-go v0.4.4
 	github.com/stretchr/testify v1.12.1
 	go.jacobcolvin.com/x/stringtest v0.2.0
 	golang.org/x/net v0.61.0
