@@ -192,47 +192,47 @@
         }
       }
     },
-    "lefthook@2.2.2": {
-      "last_modified": "2026-11-03T03:15:56Z",
-      "resolved": "github:NixOS/nixpkgs/9a6cbf4722bdbbef65f9e0400452ca088e31dc4b#lefthook",
+    "lefthook@2.2.4": {
+      "last_modified": "2026-12-08T14:15:20Z",
+      "resolved": "github:NixOS/nixpkgs/9215894a320ddc5c43b6bae70a5aee66b7fe061a#lefthook",
       "source": "devbox-search",
-      "version": "2.2.2",
+      "version": "2.2.4",
       "systems": {
         "aarch64-darwin": {
           "outputs": [
             {
               "name": "out",
-              "path": "/nix/store/hbps3i2475l0hjw7v5z16wl2m4qfd3ss-lefthook-2.2.2",
+              "path": "/nix/store/skargx86zsy4kgi11ribiyyaxjyrx3x8-lefthook-2.2.4",
               "default": true
             }
           ],
-          "store_path": "/nix/store/hbps3i2475l0hjw7v5z16wl2m4qfd3ss-lefthook-2.2.2"
+          "store_path": "/nix/store/skargx86zsy4kgi11ribiyyaxjyrx3x8-lefthook-2.2.4"
         },
         "aarch64-linux": {
           "outputs": [
             {
               "name": "out",
-              "path": "/nix/store/3j06m159abgbh80wb10129c8976a5wqi-lefthook-2.2.2",
+              "path": "/nix/store/zkfsnzbjkdckwz3d7flbwb55sf68s13p-lefthook-2.2.4",
               "default": true
             }
           ],
-          "store_path": "/nix/store/3j06m159abgbh80wb10129c8976a5wqi-lefthook-2.2.2"
+          "store_path": "/nix/store/zkfsnzbjkdckwz3d7flbwb55sf68s13p-lefthook-2.2.4"
         },
         "x86_64-linux": {
           "outputs": [
             {
               "name": "out",
-              "path": "/nix/store/5xx6c1i6m51ns15njv6hx297n0gv350s-lefthook-2.2.2",
+              "path": "/nix/store/yqlh0riwm5s3047qzqx23xq4v62j6vzd-lefthook-2.2.4",
               "default": true
             }
           ],
-          "store_path": "/nix/store/5xx6c1i6m51ns15njv6hx297n0gv350s-lefthook-2.2.2"
+          "store_path": "/nix/store/yqlh0riwm5s3047qzqx23xq4v62j6vzd-lefthook-2.2.4"
         }
       }
     },
     "nodejs@24": {
       "last_modified": "2026-10-08T19:21:32Z",
-      "plugin_version": "0.0.5",
+      "plugin_version": "0.0.6",
       "resolved": "github:NixOS/nixpkgs/8edc0c72e3a38faf5434e40d1f19431125fe4b30#nodejs",
       "source": "devbox-search",
       "version": "24.21.0",
