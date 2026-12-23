@@ -43,8 +43,8 @@ type Goreleaser struct {
 
 // New creates a [Goreleaser] module with the given project source directory.
 func New(
-	// Project source directory. Ignore patterns belong in the consuming
-	// project's root dagger.json customizations, not here.
+	// Project source directory. To exclude paths, the consuming project passes
+	// a filtered directory, such as through a setting in its dagger.toml.
 	// +defaultPath="/"
 	source *dagger.Directory,
 	// Base container to build on, typically the consumer's Go build base

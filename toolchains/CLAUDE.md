@@ -1,7 +1,7 @@
 # Shared Dagger Toolchains
 
 Reusable Dagger toolchain modules designed to be consumed by any project
-(including this repo, which dogfoods them via the root `dagger.json`) and
+(including this repo, which dogfoods them via the root `dagger.toml`) and
 referenced remotely as `github.com/MacroPower/x/toolchains/<module>@<ref>`.
 
 ## Modules
@@ -90,12 +90,18 @@ from the `tests/` submodules.
 
 ## Conventions
 
-- **engineVersion** is pinned across every `dagger.json` here.
-  A consumer's root `dagger.json` and CI must match exactly (the engine
-  enforces it), so engine bumps are coordinated across all adopters.
-- **Ignore patterns belong in the consumer's root `dagger.json`**
-  customizations, not in module `+ignore` annotations. The modules mount the
-  whole source (`+defaultPath="/"`); each consumer declares what to exclude.
+- **engineVersion** is pinned across every `dagger-module.toml` here. A
+  consumer must run a Dagger CLI and engine at that version or later.
+- **Generated bindings are committed.** Dagger loads a module from its
+  `dagger.gen.go` and `internal/dagger/`. After you change a function
+  signature, run `dagger generate -y` from the repo root and commit the result.
+- **Default source** is `+defaultPath="/"`. A consumer that installs a module
+  in its `dagger.toml` must set `legacy-default-path = true` on the entry, or
+  set `source` explicitly. Otherwise `/` names the root of this repository.
+- **Ignore patterns belong to the consumer**, not in module `+ignore`
+  annotations. `dagger.toml` cannot filter a default path, so a consumer that
+  excludes paths sets `source` to a directory that one of its own modules
+  returns. This repo sets it to `dag://#Ci.source` for `devbox`.
 - **`cacheNamespace`** defaults to each module's canonical path. Consumers
   should override it to their own repo path so cache volumes do not collide
   between projects sharing an engine.

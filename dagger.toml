@@ -1,0 +1,66 @@
+[modules.ci]
+source = "ci"
+legacy-default-path = true
+
+[modules.commitlint]
+source = "toolchains/commitlint"
+legacy-default-path = true
+
+[modules.devbox]
+source = "toolchains/devbox"
+legacy-default-path = true
+
+[modules.devbox.settings]
+source = "dag://#Ci.source"
+
+[modules.dagger-go-sdk]
+source = "github.com/dagger/go-sdk"
+
+[sdks.go]
+module = "dagger-go-sdk"
+
+[sdks.go.scopes.ci]
+clients = ["./toolchains/devbox", "./toolchains/goreleaser", "./toolchains/security", "./toolchains/zizmor"]
+is-module = true
+
+[sdks.go.scopes."toolchains/commitlint"]
+is-module = true
+
+[sdks.go.scopes."toolchains/devbox"]
+is-module = true
+
+[sdks.go.scopes."toolchains/goreleaser"]
+is-module = true
+
+[sdks.go.scopes."toolchains/security"]
+is-module = true
+
+[sdks.go.scopes."toolchains/zizmor"]
+is-module = true
+
+[sdks.go.scopes."toolchains/bench"]
+is-module = true
+
+[sdks.go.scopes."toolchains/goreleaser/tests"]
+clients = ["./toolchains/goreleaser"]
+is-module = true
+
+[sdks.go.scopes."toolchains/bench/tests"]
+clients = ["./toolchains/bench"]
+is-module = true
+
+[sdks.go.scopes."toolchains/commitlint/tests"]
+clients = ["./toolchains/commitlint"]
+is-module = true
+
+[sdks.go.scopes."toolchains/devbox/tests"]
+clients = ["./toolchains/devbox"]
+is-module = true
+
+[sdks.go.scopes."toolchains/security/tests"]
+clients = ["./toolchains/security"]
+is-module = true
+
+[sdks.go.scopes."toolchains/zizmor/tests"]
+clients = ["./toolchains/zizmor"]
+is-module = true

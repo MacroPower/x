@@ -1,6 +1,6 @@
 # ci
 
-This repository's own CI module, registered as `ci` in the root `dagger.json`.
+This repository's own CI module, installed as `ci` in the root `dagger.toml`.
 Unlike the shared modules under `toolchains/`, it is not designed for remote
 consumption: it orchestrates the repo's `dagger -> devbox -> task` flow so CI
 reproduces exactly what `task check:all` runs locally, and it owns the monorepo's
@@ -34,10 +34,10 @@ release functions use for `goreleaser`.
   by composing the `zizmor` toolchain. It pins `.github/zizmor.yaml` as the
   config path rather than relying on zizmor's auto-discovery.
 - `security` (+check) scans source dependencies for known vulnerabilities by
-  composing the `security` toolchain (Trivy). It scans the `ci` toolchain's
-  source, whose root `dagger.json` customization already excludes `toolchains`
-  and `.worktrees`, so the intentionally-vulnerable test fixtures are not
-  scanned and no skip-dir filter is needed.
+  composing the `security` toolchain (Trivy). It scans the `ci` module's
+  source, whose `+ignore` annotation already excludes `toolchains` and
+  `.worktrees`, so the intentionally-vulnerable test fixtures are not scanned
+  and no skip-dir filter is needed.
 - `security-source-sarif` and `security-image-sarif` are the non-gating
   counterparts: they return SARIF files rather than failing on findings.
   `security-source-sarif` scans the same source as `security`;
@@ -104,7 +104,8 @@ callers; `task release:check` validates every package and
   functions; `release.go` holds the release orchestration; `packages.go` holds
   the `release.yaml` manifest model, discovery, and the `packages`/
   `image-packages` accessors.
-- Dependencies in `dagger.json`: the `devbox` toolchain (checks), the
+- Dependencies, listed under `clients` for the `ci` scope in the root
+  `dagger.toml`: the `devbox` toolchain (checks), the
   `goreleaser` toolchain (release, which carries the folded-in cosign and syft
   tooling), the `security` toolchain (the vulnerability scan), and the `zizmor`
   toolchain (the Actions workflow lint), all referenced relatively under
@@ -112,6 +113,11 @@ callers; `task release:check` validates every package and
 - It has no `tests/` submodule, so `task dagger:test` (which discovers suites
   under `toolchains/*/tests`) does not cover it.
 
-The `engineVersion` in `dagger.json` is pinned in lockstep with every other
-module's and with the CLI version in `.github/workflows`; bump them together
-via `task dagger:update VERSION=<tag>`.
+The `engineVersion` in `dagger-module.toml` is pinned in lockstep with every
+other module's and with the CLI version in `.github/workflows`. Bump them
+together via `task dagger:update VERSION=<tag>`.
+
+The generated bindings (`dagger.gen.go` and `internal/dagger/`) are committed,
+because Dagger loads the module from them. After you change a function
+signature here or in a dependency, run `dagger generate -y` and commit the
+result.

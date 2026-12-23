@@ -1,0 +1,21 @@
+name = "ci"
+engineVersion = "v1.0.0"
+
+[runtime]
+source = "go"
+
+[[dependencies]]
+name = "devbox"
+source = "../toolchains/devbox"
+
+[[dependencies]]
+name = "goreleaser"
+source = "../toolchains/goreleaser"
+
+[[dependencies]]
+name = "security"
+source = "../toolchains/security"
+
+[[dependencies]]
+name = "zizmor"
+source = "../toolchains/zizmor"

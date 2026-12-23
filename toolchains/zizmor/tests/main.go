@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"dagger/tests/internal/dagger"
@@ -38,13 +39,17 @@ func (t *Tests) All(ctx context.Context) error {
 
 // LintClean verifies a finding-free workflow set passes the lint.
 func (t *Tests) LintClean(ctx context.Context) error {
-	return dag.Zizmor(dagger.ZizmorOpts{Source: t.fixture("clean")}).Lint(ctx)
+	return checkError(ctx, dag.Zizmor(dagger.ZizmorOpts{Source: t.fixture("clean")}).Lint())
 }
 
 // LintDetectsIssue verifies a workflow with a template-injection finding fails
 // the lint, proving zizmor runs and its exit code is honored.
 func (t *Tests) LintDetectsIssue(ctx context.Context) error {
-	if err := dag.Zizmor(dagger.ZizmorOpts{Source: t.fixture("dirty")}).Lint(ctx); err == nil {
+	passed, err := dag.Zizmor(dagger.ZizmorOpts{Source: t.fixture("dirty")}).Lint().Pass(ctx)
+	if err != nil {
+		return err
+	}
+	if passed {
 		return fmt.Errorf("expected zizmor lint to flag the template-injection workflow")
 	}
 	return nil
@@ -54,5 +59,22 @@ func (t *Tests) LintDetectsIssue(ctx context.Context) error {
 // zizmor's built-in defaults and passes, rather than erroring on a missing
 // config. This is the "droppable into any consumer" path.
 func (t *Tests) LintNoConfig(ctx context.Context) error {
-	return dag.Zizmor(dagger.ZizmorOpts{Source: t.fixture("no-config")}).Lint(ctx)
+	return checkError(ctx, dag.Zizmor(dagger.ZizmorOpts{Source: t.fixture("no-config")}).Lint())
+}
+
+// checkError runs a check of another module and returns the failure of the
+// check as an error. It returns nil when the check passes.
+func checkError(ctx context.Context, check *dagger.Check) error {
+	failure, err := check.Error(ctx)
+	if err != nil {
+		return fmt.Errorf("run check: %w", err)
+	}
+	if failure == nil {
+		return nil
+	}
+	message, err := failure.Message(ctx)
+	if err != nil {
+		return fmt.Errorf("read check failure: %w", err)
+	}
+	return errors.New(message)
 }

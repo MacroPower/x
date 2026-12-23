@@ -6,6 +6,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -47,21 +48,24 @@ const fixtureRemote = "https://github.com/example/fixture.git"
 
 // CheckValid verifies a valid .goreleaser.yaml passes `goreleaser check`.
 func (t *Tests) CheckValid(ctx context.Context) error {
-	return dag.Goreleaser(dagger.GoreleaserOpts{
+	return checkError(ctx, dag.Goreleaser(dagger.GoreleaserOpts{
 		Source:    t.fixture(),
 		RemoteURL: fixtureRemote,
-	}).Check(ctx)
+	}).Check())
 }
 
 // CheckInvalid verifies a malformed .goreleaser.yaml fails the check. The
 // remote is configured so the only reason for failure is the bad config.
 func (t *Tests) CheckInvalid(ctx context.Context) error {
 	bad := dag.Directory().WithNewFile(".goreleaser.yaml", "version: 2\nbuilds: not-a-list\n")
-	err := dag.Goreleaser(dagger.GoreleaserOpts{
+	passed, err := dag.Goreleaser(dagger.GoreleaserOpts{
 		Source:    bad,
 		RemoteURL: fixtureRemote,
-	}).Check(ctx)
-	if err == nil {
+	}).Check().Pass(ctx)
+	if err != nil {
+		return err
+	}
+	if passed {
 		return fmt.Errorf("expected goreleaser check to reject an invalid config")
 	}
 	return nil
@@ -114,4 +118,21 @@ func (t *Tests) SignKeylessNoOp(ctx context.Context) error {
 		return fmt.Errorf("SignKeyless([]) = %w, want nil", err)
 	}
 	return nil
+}
+
+// checkError runs a check of another module and returns the failure of the
+// check as an error. It returns nil when the check passes.
+func checkError(ctx context.Context, check *dagger.Check) error {
+	failure, err := check.Error(ctx)
+	if err != nil {
+		return fmt.Errorf("run check: %w", err)
+	}
+	if failure == nil {
+		return nil
+	}
+	message, err := failure.Message(ctx)
+	if err != nil {
+		return fmt.Errorf("read check failure: %w", err)
+	}
+	return errors.New(message)
 }

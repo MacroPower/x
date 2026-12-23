@@ -16,6 +16,8 @@ package main
 
 import (
 	"context"
+	"errors"
+	"fmt"
 
 	"dagger/ci/internal/dagger"
 )
@@ -70,9 +72,9 @@ type Ci struct {
 
 // New creates an [Ci] module with the given project source directory.
 func New(
-	// Project source directory. Ignore patterns (e.g. .git, dist, toolchains)
-	// belong in the root dagger.json customizations, not here.
+	// Project source directory.
 	// +defaultPath="/"
+	// +ignore=[".git", ".claude", ".worktrees", ".devbox", ".task", ".test", ".tmp", "dist", "toolchains"]
 	source *dagger.Directory,
 ) *Ci {
 	return &Ci{
@@ -177,7 +179,24 @@ func (m *Ci) SecuritySourceSarif() *dagger.File {
 //
 // +check
 func (m *Ci) LintActions(ctx context.Context) error {
-	return m.Zizmor.Lint(ctx)
+	return checkError(ctx, m.Zizmor.Lint())
+}
+
+// checkError runs a check of another module and returns the failure of the
+// check as an error. It returns nil when the check passes.
+func checkError(ctx context.Context, check *dagger.Check) error {
+	failure, err := check.Error(ctx)
+	if err != nil {
+		return fmt.Errorf("run check: %w", err)
+	}
+	if failure == nil {
+		return nil
+	}
+	message, err := failure.Message(ctx)
+	if err != nil {
+		return fmt.Errorf("read check failure: %w", err)
+	}
+	return errors.New(message)
 }
 
 // TestCoverage runs all tests with coverage profiling inside the devbox
