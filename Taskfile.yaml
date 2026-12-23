@@ -49,7 +49,7 @@ tasks:
 
   check:ci:
     desc: Runs the Dagger-backed checks
-    deps: [security:scan, gh:lint, release:check]
+    deps: [security:scan, gh:lint, release:check, dagger:generate:check]
 
   check:all:
     desc: Runs every check, local and Dagger-backed

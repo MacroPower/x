@@ -22,6 +22,10 @@ tasks:
       - for: { var: TOOLCHAIN_MODULES }
         cmd: dagger call -m toolchains/{{.ITEM}}/tests all
 
+  generate:check:
+    desc: Verifies that the committed Dagger bindings are up to date
+    cmd: dagger check WorkspaceSDK.generate.stale
+
   update:
     desc: Updates the Dagger version pins and regenerates all modules
     summary: |
