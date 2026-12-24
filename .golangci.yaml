@@ -228,6 +228,11 @@ linters:
           - godoclint
       - path: _test\.go
         text: "fieldalignment:"
+      # Tests marshal types that encoding/json/v2 refuses, to pin the refusal.
+      - path: _test\.go
+        text: "for unsupported"
+        linters:
+          - errchkjson
       - source: "= `"
         linters:
           - grouper

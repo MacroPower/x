@@ -285,7 +285,7 @@ func FuzzFillNeverPanics(f *testing.F) {
 			val := reflect.New(rt)
 			fuzzfill.Fill(val, values, append(fuzzshape.FillOptions(), opts...)...)
 
-			//nolint:errcheck // A refused declaration is a legal draw; only a panic is a fault.
+			//nolint:errcheck,errchkjson // A refused declaration is a legal draw; only a panic is a fault.
 			_, _ = json.Marshal(val.Interface())
 		}
 	})
