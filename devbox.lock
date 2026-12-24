@@ -1,6 +1,54 @@
 {
   "lockfile_version": "1",
   "packages": {
+    "commitlint@21.0.0": {
+      "last_modified": "2026-12-17T07:46:21Z",
+      "resolved": "github:NixOS/nixpkgs/1e69be93f90631933f1b6cb823bc985c152d2575#commitlint",
+      "source": "devbox-search",
+      "version": "21.0.0",
+      "systems": {
+        "aarch64-darwin": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/dkl11anrlp2vkh1vk46925j9cqd96k27-commitlint-21.0.0",
+              "default": true
+            }
+          ],
+          "store_path": "/nix/store/dkl11anrlp2vkh1vk46925j9cqd96k27-commitlint-21.0.0"
+        },
+        "aarch64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/a5amam062sx1lgbs99040iwsilpss7q6-commitlint-21.0.0",
+              "default": true
+            }
+          ],
+          "store_path": "/nix/store/a5amam062sx1lgbs99040iwsilpss7q6-commitlint-21.0.0"
+        },
+        "x86_64-darwin": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/2yp4iacn4gbm3mplmhcsdmmfrlgwx98a-commitlint-21.0.0",
+              "default": true
+            }
+          ],
+          "store_path": "/nix/store/2yp4iacn4gbm3mplmhcsdmmfrlgwx98a-commitlint-21.0.0"
+        },
+        "x86_64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/hkhfbpzc8gxrwka43pnm0zxhxcrnl7lf-commitlint-21.0.0",
+              "default": true
+            }
+          ],
+          "store_path": "/nix/store/hkhfbpzc8gxrwka43pnm0zxhxcrnl7lf-commitlint-21.0.0"
+        }
+      }
+    },
     "gcc@16.2.0": {
       "last_modified": "2026-12-17T07:46:21Z",
       "resolved": "github:NixOS/nixpkgs/1e69be93f90631933f1b6cb823bc985c152d2575#gcc",

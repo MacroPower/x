@@ -6,6 +6,7 @@
     "lefthook": "2.3.3",
     "golangci-lint": "2.16.0",
     "prettier": "3.10.1",
+    "commitlint": "21.0.0",
     "gcc": {
       "version": "16.2.0",
       "platforms": ["aarch64-linux", "x86_64-linux"]
