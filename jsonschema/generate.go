@@ -633,7 +633,10 @@ func (gn *Generator) GenerateFor[T any](ctx context.Context) (*Schema, error) {
 // with every comment lookup, so the built-in provider's package loading can
 // honor cancellation and deadlines.
 func GenerateFor[T any](ctx context.Context, opts ...GenerateOption) (*Schema, error) {
-	return NewGenerator(opts...).GenerateFor[T](ctx)
+	// Generate, not the generic method: Go 1.27.1 through 1.27.5 cannot link a
+	// generic method whose type argument holds an unbalanced "[" in a struct tag,
+	// such as the valid jsonschema:"pattern=\\[".
+	return NewGenerator(opts...).Generate(ctx, reflect.TypeFor[T]())
 }
 
 // MustGenerateFor is [GenerateFor] with [context.Background] but panics on
