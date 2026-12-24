@@ -17,18 +17,6 @@ referenced remotely as `github.com/MacroPower/x/toolchains/<module>@<ref>`.
   container, exposed so consumers can wrap it for benchmarks without a `go`
   dependency). `image`/`config-path`/`workflows-dir` are optional overrides.
   Mirrors `security`'s self-contained, literal-defaulting shape.
-- **`commitlint`** — Commit-message validation against a project's
-  conventional commit policy: `lint` runs commitlint with the project's config
-  mounted, optionally against a message file (e.g. `.git/COMMIT_EDITMSG` from
-  a commit-msg hook). It is a Callable, not a `+check` — `source` and
-  `args`/`msg-file` are per-invocation inputs, so consumers wire it into git
-  hooks (e.g. lefthook) rather than `dagger check`. The default container is
-  built in-module: the node image (ECR Public) with `@commitlint/cli` and
-  `@commitlint/config-conventional` npm-installed at a pinned version
-  (commitlint publishes its image only to Docker Hub). `image` overrides it
-  with a prebuilt image that has commitlint on its entrypoint. This repo
-  dogfoods it: the `.lefthook.yaml` commit-msg hook runs
-  `dagger call commitlint lint` against `.commitlintrc.yaml`.
 - **`goreleaser`** — Reusable GoReleaser primitives plus the cosign/syft release
   tooling they pair with (Tier A): `goreleaser-base` (a Go base + the goreleaser
   binary), `binary`/`with-goreleaser` (install the goreleaser binary onto another
@@ -82,11 +70,11 @@ referenced remotely as `github.com/MacroPower/x/toolchains/<module>@<ref>`.
 Each module is self-contained: its own `go.mod`/`go.sum` and no relative
 `include`, so it can be sourced remotely. Tests live in per-module `tests/`
 submodules that run against synthetic fixtures rather than any real project
-layout — most from a `tests/testdata/fixture` directory, though some modules
-(bench, commitlint) construct fixtures inline. Run a single module's
-suite with `dagger call -m tests all` from its directory, or `task dagger:test`
-from the repo root to run every published toolchain's suite — it discovers them
-from the `tests/` submodules.
+layout. Most modules read them from a `tests/testdata/fixture` directory, and
+`bench` constructs its fixtures inline. Run a single module's suite with
+`dagger call -m tests all` from its directory, or `task dagger:test` from the
+repo root to run every published toolchain's suite — it discovers them from the
+`tests/` submodules.
 
 ## Conventions
 

@@ -105,7 +105,6 @@ jobs:
         # list in sync with the directories under toolchains/.
         module:
           - bench
-          - commitlint
           - devbox
           - goreleaser
           - security

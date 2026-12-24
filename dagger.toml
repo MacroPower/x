@@ -2,10 +2,6 @@
 source = "ci"
 legacy-default-path = true
 
-[modules.commitlint]
-source = "toolchains/commitlint"
-legacy-default-path = true
-
 [modules.devbox]
 source = "toolchains/devbox"
 legacy-default-path = true
@@ -21,9 +17,6 @@ module = "dagger-go-sdk"
 
 [sdks.go.scopes.ci]
 clients = ["./toolchains/devbox", "./toolchains/goreleaser", "./toolchains/security", "./toolchains/zizmor"]
-is-module = true
-
-[sdks.go.scopes."toolchains/commitlint"]
 is-module = true
 
 [sdks.go.scopes."toolchains/devbox"]
@@ -47,10 +40,6 @@ is-module = true
 
 [sdks.go.scopes."toolchains/bench/tests"]
 clients = ["./toolchains/bench"]
-is-module = true
-
-[sdks.go.scopes."toolchains/commitlint/tests"]
-clients = ["./toolchains/commitlint"]
 is-module = true
 
 [sdks.go.scopes."toolchains/devbox/tests"]

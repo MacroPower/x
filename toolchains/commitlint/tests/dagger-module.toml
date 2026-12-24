@@ -1,9 +1,0 @@
-name = "tests"
-engineVersion = "v1.0.0"
-
-[runtime]
-source = "go"
-
-[[dependencies]]
-name = "commitlint"
-source = ".."
