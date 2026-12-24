@@ -21,11 +21,11 @@ const (
 
 	// devboxVersion is the jetify devbox release installed into the built
 	// image.
-	devboxVersion = "0.18.4" // renovate: datasource=github-releases depName=jetify-com/devbox
+	devboxVersion = "0.23.2" // renovate: datasource=github-releases depName=jetify-com/devbox
 
 	// nixVersion pins the single-user Nix installer so the bootstrap store
 	// is reproducible across image builds.
-	nixVersion = "2.35.4" // renovate: datasource=github-tags depName=NixOS/nix
+	nixVersion = "2.36.1" // renovate: datasource=github-tags depName=NixOS/nix
 
 	defaultCacheNamespace = "go.jacobcolvin.com/x/toolchains/devbox"
 
@@ -113,9 +113,10 @@ func (m *Devbox) Base() *dagger.Container {
 // and the devbox CLI on PATH (keyed on the devbox and Nix versions). The
 // build mirrors jetify's upstream devbox image Dockerfile, with the
 // moving-target installer scripts replaced by pinned downloads (the devbox
-// release binary instead of the get.jetify.com launcher, a versioned Nix
-// installer instead of the nixos.org redirect) so the bootstrap /nix store
-// that [Devbox.Base] seeds the cache volume from is reproducible.
+// release binary with DEVBOX_USE_VERSION set instead of the get.jetify.com
+// launcher, a versioned Nix installer instead of the nixos.org redirect) so
+// the bootstrap /nix store that [Devbox.Base] seeds the cache volume from is
+// reproducible.
 func (m *Devbox) image() (*dagger.Container, string) {
 	if m.Image != "" {
 		return dag.Container().From(m.Image), m.Image
@@ -142,7 +143,10 @@ func (m *Devbox) image() (*dagger.Container, string) {
 			`if [ "$(dpkg --print-architecture)" = "arm64" ]; then` +
 				` mkdir -p /etc/nix && echo 'filter-syscalls = false' >> /etc/nix/nix.conf; fi`,
 		}).
-		// The release tarball contains the bare devbox binary at its root.
+		// The release tarball contains the bare devbox binary at its root. The
+		// binary runs the latest devbox release unless this variable names a
+		// version.
+		WithEnvVariable("DEVBOX_USE_VERSION", devboxVersion).
 		WithExec([]string{"sh", "-c", fmt.Sprintf(
 			`wget -qO- "https://github.com/jetify-com/devbox/releases/download/%[1]s/devbox_%[1]s_linux_$(dpkg --print-architecture).tar.gz"`+
 				` | tar -xz -C /usr/local/bin devbox`,

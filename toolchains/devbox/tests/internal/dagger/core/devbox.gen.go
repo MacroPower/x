@@ -133,7 +133,7 @@ func (r *Devbox) Image(ctx context.Context) (string, error) { // devbox (../../.
 // devbox.jsonc and lockfile, after `devbox install` realises the declared
 // packages into the cached Nix store. It adds only the manifest, so the
 // lockfile keys the install layer rather than every source change.
-func (r *Devbox) Install() *Container { // devbox (../../../../../../toolchains/devbox/main.go:170:1)
+func (r *Devbox) Install() *Container { // devbox (../../../../../../toolchains/devbox/main.go:174:1)
 	q := r.query.Select("install")
 
 	return &Container{
@@ -145,7 +145,7 @@ func (r *Devbox) Install() *Container { // devbox (../../../../../../toolchains/
 // Run executes a command inside the devbox environment (equivalent to
 // `devbox run -- <args>`) and returns its standard output. Use a shell form
 // (e.g. ["sh", "-c", "..."]) for pipelines or multiple commands.
-func (r *Devbox) Run(ctx context.Context, args []string) (string, error) { // devbox (../../../../../../toolchains/devbox/main.go:194:1)
+func (r *Devbox) Run(ctx context.Context, args []string) (string, error) { // devbox (../../../../../../toolchains/devbox/main.go:198:1)
 	if r.run != nil {
 		return *r.run, nil
 	}
@@ -173,7 +173,7 @@ func (r *Devbox) Source() *Directory { // devbox (../../../../../../toolchains/d
 // further steps or wrap it (e.g. with a cache-bust) for benchmarks. Source is
 // overlaid rather than replacing the mount, so the .devbox state produced by
 // Install survives (provided the consumer ignores .devbox).
-func (r *Devbox) WithSource() *Container { // devbox (../../../../../../toolchains/devbox/main.go:185:1)
+func (r *Devbox) WithSource() *Container { // devbox (../../../../../../toolchains/devbox/main.go:189:1)
 	q := r.query.Select("withSource")
 
 	return &Container{

@@ -261,18 +261,18 @@ func invoke(ctx context.Context, parentJSON []byte, parentName string, fnName st
 						dag.Function("Install",
 							dag.TypeDef().WithObject("Container")).
 							WithDescription("Install returns a container that holds the project's devbox.json or\ndevbox.jsonc and lockfile, after `devbox install` realises the declared\npackages into the cached Nix store. It adds only the manifest, so the\nlockfile keys the install layer rather than every source change.").
-							WithSourceMap(dag.SourceMap("main.go", 170, 1))).
+							WithSourceMap(dag.SourceMap("main.go", 174, 1))).
 					WithFunction(
 						dag.Function("Run",
 							dag.TypeDef().WithKind(dagger.TypeDefKindStringKind)).
 							WithDescription("Run executes a command inside the devbox environment (equivalent to\n`devbox run -- <args>`) and returns its standard output. Use a shell form\n(e.g. [\"sh\", \"-c\", \"...\"]) for pipelines or multiple commands.").
-							WithSourceMap(dag.SourceMap("main.go", 194, 1)).
-							WithArg("args", dag.TypeDef().WithListOf(dag.TypeDef().WithKind(dagger.TypeDefKindStringKind)), dagger.FunctionWithArgOpts{Description: "Command and arguments to run inside the environment.", SourceMap: dag.SourceMap("main.go", 197, 2)})).
+							WithSourceMap(dag.SourceMap("main.go", 198, 1)).
+							WithArg("args", dag.TypeDef().WithListOf(dag.TypeDef().WithKind(dagger.TypeDefKindStringKind)), dagger.FunctionWithArgOpts{Description: "Command and arguments to run inside the environment.", SourceMap: dag.SourceMap("main.go", 201, 2)})).
 					WithFunction(
 						dag.Function("WithSource",
 							dag.TypeDef().WithObject("Container")).
 							WithDescription("WithSource returns the install container with the full project source\noverlaid on top of the installed environment. Exposed so consumers can chain\nfurther steps or wrap it (e.g. with a cache-bust) for benchmarks. Source is\noverlaid rather than replacing the mount, so the .devbox state produced by\nInstall survives (provided the consumer ignores .devbox).").
-							WithSourceMap(dag.SourceMap("main.go", 185, 1))).
+							WithSourceMap(dag.SourceMap("main.go", 189, 1))).
 					WithField("Source", dag.TypeDef().WithObject("Directory"), dagger.TypeDefWithFieldOpts{Description: "Project source directory.", SourceMap: dag.SourceMap("main.go", 51, 2)}).
 					WithField("Image", dag.TypeDef().WithKind(dagger.TypeDefKindStringKind), dagger.TypeDefWithFieldOpts{Description: "Image, when set, is a prebuilt devbox container image with Nix and the\ndevbox CLI preinstalled and /nix owned by the devbox user. When empty,\nan equivalent image is built in-module from the debian base.", SourceMap: dag.SourceMap("main.go", 55, 2)}).
 					WithConstructor(

@@ -79,7 +79,7 @@
     },
     // Tool versions pinned in shell scripts as quoted values annotated with
     // `# renovate:`, e.g. the devbox release the Renovate workflow installs:
-    //   export DEVBOX_USE_VERSION="0.18.4" # renovate: datasource=github-releases depName=jetify-com/devbox
+    //   export DEVBOX_USE_VERSION="0.23.2" # renovate: datasource=github-releases depName=jetify-com/devbox
     {
       customType: "regex",
       managerFilePatterns: ["/\\.sh$/"],
