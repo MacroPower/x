@@ -16,8 +16,7 @@ import (
 // table-driven tests lock the accept/reject boundary against fixed vectors drawn
 // from the RFCs' own example text. They complement the robustness fuzz (layer 1)
 // and the stdlib differentials (layer 2), and sit alongside the official JSON
-// Schema Test Suite's optional/format cases, which already run via
-// TestSuiteFormat. Each vector file names the suite coverage it complements and
+// Schema Test Suite's format cases, which already run via TestSuite. Each vector file names the suite coverage it complements and
 // carries what that coverage leaves open, restating a suite case only where a
 // boundary reads better whole in one place. No vector file re-transcribes RFC
 // 3339's leap second. The RFC 6901 §5 pointer examples are all valid, which

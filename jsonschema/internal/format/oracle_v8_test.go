@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/hex"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
 	"io"
@@ -18,6 +19,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"go.jacobcolvin.com/x/jsonschema/internal/testsuite"
 )
 
 // Rig 3, layer 2, the V8 oracle. The regex format asserts ECMA-262 syntax,
@@ -251,39 +254,26 @@ func FuzzFormatRegexVsV8(f *testing.F) {
 func suiteRegexFormatCases(tb testing.TB) []string {
 	tb.Helper()
 
-	type suiteGroup struct {
-		Schema map[string]any `json:"schema"`
-		Tests  []struct {
-			Data any `json:"data"`
-		} `json:"tests"`
-	}
-
 	var cases []string
 
-	for _, draft := range []string{"draft7", "draft2020-12"} {
-		for _, file := range []string{"ecmascript-regex.json", "regex.json"} {
-			path := filepath.Join("..", "..", "testdata", "suite", draft, "optional", "format", file)
+	for _, release := range []testsuite.Release{testsuite.Draft7, testsuite.Draft2020} {
+		for _, file := range []string{"format-regex.json", "optional/format-regex.json"} {
+			path := filepath.Join("..", "..", "testdata", "suite", "tests", filepath.FromSlash(file))
 
-			data, err := os.ReadFile(path)
-			if os.IsNotExist(err) {
-				continue
-			}
-
-			require.NoError(tb, err, "read %s", path)
-
-			var groups []suiteGroup
-
-			require.NoError(tb, json.Unmarshal(data, &groups), "parse %s", path)
+			groups, err := testsuite.Load(path, release)
+			require.NoError(tb, err)
 
 			for _, group := range groups {
-				if group.Schema["format"] != "regex" {
-					continue
-				}
-
 				for _, test := range group.Tests {
-					if s, ok := test.Data.(string); ok {
-						cases = append(cases, s)
+					if test.Data.Kind() != jsontext.KindString {
+						continue
 					}
+
+					var s string
+
+					require.NoError(tb, json.Unmarshal(test.Data, &s))
+
+					cases = append(cases, s)
 				}
 			}
 		}

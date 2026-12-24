@@ -20,10 +20,12 @@ import (
 )
 
 // suiteDocument is one schema from the vendored suite, with the $schema
-// URI its file injects when the schema carries none.
+// URI its file injects when the schema carries none and the options that serve
+// the documents its group references.
 type suiteDocument struct {
 	schemaURI string
 	raw       jsontext.Value
+	opts      []jsonschema.ValidateOption
 }
 
 // metaschemaTolerance names a document the metaschema rejects and Compile
@@ -146,7 +148,7 @@ func suiteDocuments(tb testing.TB) []suiteDocument {
 	var docs []suiteDocument
 
 	for _, file := range suiteFiles(tb) {
-		for _, group := range loadSuiteGroups(tb, file.path) {
+		for _, group := range file.groups {
 			if len(group.Schema) == 0 || group.Schema[0] != '{' {
 				continue
 			}
@@ -154,6 +156,7 @@ func suiteDocuments(tb testing.TB) []suiteDocument {
 			docs = append(docs, suiteDocument{
 				schemaURI: file.schemaURI,
 				raw:       group.Schema,
+				opts:      suiteResolverOpts(newSuiteResolver(tb, group)),
 			})
 		}
 	}
@@ -284,7 +287,7 @@ func FuzzCompileAgreesWithMetaschema(f *testing.F) {
 		require.NoError(t, err, "marshal the mutated document")
 
 		metaErr := metas[effectiveDraft(value)].ValidateJSON(ctx, data)
-		compileErr := compileDocument(ctx, data)
+		compileErr := compileDocument(ctx, data, doc.opts)
 
 		switch {
 		case metaErr != nil && compileErr == nil:
@@ -486,14 +489,14 @@ func TestMetaschemaTablesAreReasoned(t *testing.T) {
 }
 
 // compileDocument parses a document through ParseSchema and compiles it
-// under the suite's resolvers, reporting the first refusal.
-func compileDocument(ctx context.Context, data []byte) error {
+// under opts, reporting the first refusal.
+func compileDocument(ctx context.Context, data []byte, opts []jsonschema.ValidateOption) error {
 	schema, err := jsonschema.ParseSchema(data)
 	if err != nil {
 		return err //nolint:wrapcheck // The sentinel is what the caller classifies.
 	}
 
-	_, err = jsonschema.Compile(ctx, schema, suiteBaseOpts()...)
+	_, err = jsonschema.Compile(ctx, schema, opts...)
 
 	return err //nolint:wrapcheck // The sentinel is what the caller classifies.
 }

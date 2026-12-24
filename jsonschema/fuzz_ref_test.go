@@ -1512,7 +1512,7 @@ func inlinePipeline(
 	}
 
 	// The inlined schema must be self-contained, so the rig disables the ref
-	// resolver. ValidateOption is opaque and suiteBaseOpts bundles both
+	// resolver. ValidateOption is opaque and suiteResolverOpts bundles both
 	// resolvers, so the slice cannot be filtered; a trailing nil resolver wins
 	// instead, since the option assigns rather than merges, and a nil resolver
 	// is documented as restoring local-only resolution. Every other option

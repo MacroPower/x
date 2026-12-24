@@ -91,6 +91,7 @@ is the only one that imports the parent package.
 - `fieldset`: v2's field dominance rules; the names it resolves are v2's.
 - `format`: the built-in string-format validators.
 - `fuzzfill`, `fuzzshape`: deterministic values and struct shapes from a blob.
+- `testsuite`: loader for the vendored official suite, filtered by draft.
 - `goast`: doc-comment extraction for the comment provider.
 - `jsonopts`: the one table classifying every `encoding/json` option.
 - `jsonprobe`: the v2 refusal oracle; what it refuses, v2 refuses.

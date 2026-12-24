@@ -19,8 +19,9 @@ tasks:
     desc: Re-vendors the official JSON Schema Test Suite at REF (default main)
     summary: |
       Fetches one commit of the official JSON Schema Test Suite and replaces
-      the vendored draft7 and draft2020-12 test directories and the remotes
-      tree wholesale, then writes the fetched commit to testdata/suite/COMMIT.
+      the vendored validation tests, required and optional, wholesale. It
+      leaves out the tests for proposed keywords. It then writes the fetched
+      commit to testdata/suite/COMMIT.
 
       Run `task check` afterwards. A new upstream case that fails is the
       point of the refresh: fix the behavior, or add a reasoned skip to
@@ -38,7 +39,7 @@ tasks:
       - git -C {{.SUITE_CLONE}} init --quiet
       - git -C {{.SUITE_CLONE}} fetch --quiet --depth 1 {{.SUITE_REPO}} {{.REF}}
       - git -C {{.SUITE_CLONE}} checkout --quiet FETCH_HEAD
-      - for: [draft7, draft2020-12]
-        cmd: rm -rf {{.SUITE_DIR}}/{{.ITEM}} && cp -R {{.SUITE_CLONE}}/tests/{{.ITEM}} {{.SUITE_DIR}}/{{.ITEM}}
-      - rm -rf {{.SUITE_DIR}}/remotes && cp -R {{.SUITE_CLONE}}/remotes {{.SUITE_DIR}}/remotes
+      - rm -rf {{.SUITE_DIR}}/tests && mkdir -p {{.SUITE_DIR}}/tests
+      - cp {{.SUITE_CLONE}}/validation/tests/*.json {{.SUITE_DIR}}/tests/
+      - cp -R {{.SUITE_CLONE}}/validation/tests/optional {{.SUITE_DIR}}/tests/optional
       - git -C {{.SUITE_CLONE}} rev-parse HEAD > {{.SUITE_DIR}}/COMMIT

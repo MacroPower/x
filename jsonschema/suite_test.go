@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,22 +14,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	slashpath "path"
+
 	"go.jacobcolvin.com/x/jsonschema"
+	"go.jacobcolvin.com/x/jsonschema/internal/testsuite"
 )
-
-// suiteGroup is one test group from the JSON Schema Test Suite.
-type suiteGroup struct {
-	Description string         `json:"description"`
-	Schema      jsontext.Value `json:"schema"`
-	Tests       []suiteCase    `json:"tests"`
-}
-
-// suiteCase is a single test case within a group.
-type suiteCase struct {
-	Description string         `json:"description"`
-	Data        jsontext.Value `json:"data"`
-	Valid       bool           `json:"valid"`
-}
 
 // skipReason documents why a test is skipped.
 type skipReason string
@@ -38,7 +28,9 @@ type skipReason string
 // cannot pass carry a reason, so the surrounding cases in the same file and
 // group still run.
 const (
-	reasonCrossDraft       skipReason = "the referenced schema is Draft 2019-09, which this package does not support (Draft-07 and 2020-12 only); the draft is taken from the root schema's $schema and there is no per-ref switch to an unsupported draft's keyword semantics"
+	reasonCrossDraft       skipReason = "a run reads every schema it reaches under one draft, taken from the root schema's $schema, so a referenced schema that declares another draft keeps the root's keyword semantics"
+	reasonFloat64Bound     skipReason = "the bound keywords are float64 fields, so a bound float64 cannot hold rounds when the schema is decoded, and the instance falls on the other side of the rounded bound"
+	reasonRE2Dot           skipReason = `patterns use Go RE2, not ECMA 262: RE2 . excludes only \n, so it matches the other line terminators`
 	reasonRE2Whitespace    skipReason = `patterns use Go RE2, not ECMA 262: RE2 \s matches only [\t\n\f\r ], so this character's class membership differs`
 	reasonRE2ControlEscape skipReason = `patterns use Go RE2, not ECMA 262: RE2 has no \cX control escape, so the pattern does not compile, fails closed at validation, and rejects the matching instance`
 	reasonAnnexBIdentity   skipReason = `the regex format applies ECMA 262 Annex B, where SourceCharacterIdentityEscape[~N] is "SourceCharacter but not c", so "\a" is a valid identity escape; the case pins the main grammar's narrower rule, which only applies under the u flag and which no engine applies to a bare pattern (V8 compiles /\a/ and rejects only /\a/u)`
@@ -46,25 +38,25 @@ const (
 
 func buildSuiteSkips() map[string]skipReason {
 	skips := map[string]skipReason{
-		// Cross-draft refs do not reprocess a referenced schema under a different
-		// draft, so keywords that only have meaning in the referenced draft are
-		// ignored. Only the cases that depend on that draft's keyword semantics
-		// diverge; for draft7 the case relying on the future-draft keyword still
-		// passes when the keyword is absent.
-		"draft7/optional/cross-draft.json/refs to future drafts are processed as future drafts/missing bar is invalid":                     reasonCrossDraft,
-		"draft2020-12/optional/cross-draft.json/refs to historic drafts are processed as historic drafts/first item not a string is valid": reasonCrossDraft,
+		// Only the case in each group that turns on the referenced draft's own
+		// semantics diverges.
+		"draft7/optional/cross-draft.json/refs to future drafts are processed as future drafts (2019)/missing bar is invalid":                     reasonCrossDraft,
+		"draft7/optional/cross-draft.json/refs to future drafts are processed as future drafts (2020)/first item not a string is invalid":         reasonCrossDraft,
+		"draft2020-12/optional/cross-draft.json/refs to historic drafts are processed as historic drafts (7)/missing bar is valid":                reasonCrossDraft,
+		"draft2020-12/optional/cross-draft.json/refs to historic drafts are processed as historic drafts (2019)/first item not a string is valid": reasonCrossDraft,
 
-		// The only optional/format skip, one case under each draft. The suite
+		// The only format skip, one case under each draft. The suite
 		// reads an undefined ASCII letter escape under the ECMA 262 main
 		// grammar, which excludes UnicodeIDContinue from IdentityEscape; the
 		// format validator reads it under Annex B, which every JS engine
 		// implements for a pattern without the u flag (V8 compiles /\a/ and
 		// refuses only /\a/u). The surrounding regex format cases still run.
-		`draft7/optional/format/ecmascript-regex.json/\a is not an ECMA 262 control escape`:       reasonAnnexBIdentity,
-		`draft2020-12/optional/format/ecmascript-regex.json/\a is not an ECMA 262 control escape`: reasonAnnexBIdentity,
+		`draft7/optional/format-regex.json/\a is not an ECMA 262 control escape`:       reasonAnnexBIdentity,
+		`draft2020-12/optional/format-regex.json/\a is not an ECMA 262 control escape`: reasonAnnexBIdentity,
 	}
 
 	addECMARegexSkips(skips)
+	addFloat64BoundSkips(skips)
 
 	return skips
 }
@@ -72,9 +64,10 @@ func buildSuiteSkips() map[string]skipReason {
 // addECMARegexSkips records the ECMA-262 regex cases that diverge because
 // patterns use Go's RE2. RE2's \s matches only [\t\n\f\r ]; it does not match
 // vertical tab, non-breaking space, or the Unicode separators. Because \S is
-// its inverse, the membership of those characters flips. RE2 also rejects the
-// \cX control escape. The divergence is identical for both drafts, and every
-// other case in these files (\d, \w, ASCII/Unicode semantics) still runs.
+// its inverse, the membership of those characters flips. The RE2 dot matches
+// every line terminator but \n, and RE2 rejects the \cX control escape. The
+// divergence is identical for both drafts, and every other case in these files
+// (\d, \w, ASCII/Unicode semantics) still runs.
 func addECMARegexSkips(skips map[string]skipReason) {
 	// Characters that ECMA 262 treats as whitespace but RE2 does not. In the
 	// \s group the "matches" case for each expects a match RE2 won't make; in
@@ -95,6 +88,10 @@ func addECMARegexSkips(skips map[string]skipReason) {
 			skips[file+`/ECMA 262 \S matches everything but whitespace/`+c.capSNoMatch] = reasonRE2Whitespace
 		}
 
+		for _, terminator := range []string{"carriage return", "line separator", "paragraph separator"} {
+			skips[file+"/ECMA 262 regex . does not match line terminators/"+terminator+" does not match"] = reasonRE2Dot
+		}
+
 		// The \cX escape doesn't compile, so the pattern fails closed at
 		// validation and the matching instance can't validate. The "does not
 		// match" instance still runs: the fail-closed pattern makes it
@@ -104,95 +101,69 @@ func addECMARegexSkips(skips map[string]skipReason) {
 	}
 }
 
+// addFloat64BoundSkips records the bound cases whose instance lies between a
+// bound and its nearest float64. Every other case in the file runs, the const,
+// enum, and uniqueItems comparisons included, since those keep exact precision.
+func addFloat64BoundSkips(skips map[string]skipReason) {
+	for _, draft := range []string{"draft7", "draft2020-12"} {
+		file := draft + "/optional/bignum.json"
+
+		for _, c := range []string{
+			"maximum integer comparison/just above the maximum is invalid",
+			"minimum integer comparison/just below the minimum is invalid",
+			"float comparison with high precision/below the exclusive maximum is valid",
+			"float comparison with high precision on negative numbers/above the exclusive minimum is valid",
+		} {
+			skips[file+"/"+c] = reasonFloat64Bound
+		}
+	}
+}
+
 var (
 	// Skip reasons keyed by test path, checked at file, group, and test
 	// granularity. The path format is "draft/file.json",
-	// "draft/file.json/group", or "draft/file.json/group/test".
+	// "draft/file.json/group", or "draft/file.json/group/test", with the tier
+	// before the file name.
 	//
 	// Every entry is a deliberate, minimal divergence required by this package's
-	// design (Draft-07/2020-12 only, Go RE2 patterns, ECMA 262 Annex B identity
-	// escapes): only the specific cases that cannot pass are skipped, so the
-	// other cases in the same file and group still run. The required suite runs
-	// with no skips, and the optional/format suite carries one case per draft.
+	// design (one draft per run, float64 bounds, Go RE2 patterns, ECMA 262 Annex
+	// B identity escapes): only the specific cases that cannot pass are skipped,
+	// so the other cases in the same file and group still run. The required
+	// suite runs with no skips.
 	// TestSuiteSkipsAreLive guards the map against typos and stale keys by
 	// asserting each key names a real suite file, group, and test.
 	suiteSkips = buildSuiteSkips()
 
-	// Remote schemas keyed by http://localhost:1234/<path>, loaded from
-	// testdata/suite/remotes/.
-	remoteSchemas map[string]*jsonschema.Schema
+	// Vendored metaschemas keyed by $id, loaded from testdata/metaschemas, so a
+	// suite schema that references an official metaschema resolves. The
+	// documents a group serves for itself are scoped to it; see
+	// suiteGroupOpts.
+	metaSchemaDocs = loadMetaSchemaDocs()
 
-	// Remote metaschemas: schemas from the remotes directory that have
-	// $vocabulary set and should be registered as metaschemas.
-	remoteMetaSchemas []*jsonschema.Schema
-
-	// The two drafts the vendored suite covers. Each row carries the $schema
-	// URI to inject into a group schema that declares none.
+	// The two drafts the package supports, each with the release number the
+	// suite's compatibility property uses and the $schema URI to inject into a
+	// group schema that declares none.
 	suiteDrafts = []struct {
 		name      string
 		schemaURI string
+		release   testsuite.Release
 	}{
-		{"draft7", draft7SchemaURI},
-		{"draft2020-12", draft2020SchemaURI},
+		{"draft7", draft7SchemaURI, testsuite.Draft7},
+		{"draft2020-12", draft2020SchemaURI, testsuite.Draft2020},
 	}
 
-	// The three directory levels the suite is split across, each globbed
+	// The two directory levels the suite is split across, each globbed
 	// non-recursively. The tier partitions the file set: TestSuite runs the
-	// required files, TestSuiteOptional the implementation-defined ones, and
-	// TestSuiteFormat the format assertions, so a file belongs to exactly one
-	// of them. The empty tier names the draft directory itself.
-	suiteTiers = []string{"", "optional", "optional/format"}
+	// required files and TestSuiteOptional the implementation-defined ones. The
+	// empty tier names the tests directory itself.
+	suiteTiers = []string{"", "optional"}
 )
 
-func init() {
-	remoteSchemas = map[string]*jsonschema.Schema{}
-	remotesDir := "testdata/suite/remotes"
+// loadMetaSchemaDocs reads every vendored metaschema, keyed by $id.
+func loadMetaSchemaDocs() map[string]*jsonschema.Schema {
+	docs := map[string]*jsonschema.Schema{}
 
-	err := filepath.Walk(remotesDir, func(path string, info os.FileInfo, err error) error {
-		if err != nil {
-			return err
-		}
-
-		if info.IsDir() || !strings.HasSuffix(path, ".json") {
-			return nil
-		}
-
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return fmt.Errorf("read %s: %w", path, err)
-		}
-
-		var s jsonschema.Schema
-
-		err = json.Unmarshal(data, &s)
-		if err != nil {
-			return fmt.Errorf("parse %s: %w", path, err)
-		}
-
-		// Compute the URL: http://localhost:1234/<relative path>.
-		rel, err := filepath.Rel(remotesDir, path)
-		if err != nil {
-			return fmt.Errorf("relativize %s: %w", path, err)
-		}
-
-		uri := "http://localhost:1234/" + filepath.ToSlash(rel)
-
-		remoteSchemas[uri] = &s
-
-		// Collect metaschemas (schemas with $vocabulary).
-		if len(s.Vocabulary) > 0 {
-			remoteMetaSchemas = append(remoteMetaSchemas, &s)
-		}
-
-		return nil
-	})
-	if err != nil {
-		panic("loading remote schemas: " + err.Error())
-	}
-
-	// Load vendored metaschemas by $id so they are resolvable when test
-	// schemas use $ref to the official metaschema URIs.
-	err = filepath.Walk("testdata/metaschemas", func(path string, info os.FileInfo, err error) error {
+	err := filepath.Walk("testdata/metaschemas", func(path string, info os.FileInfo, err error) error {
 		if err != nil {
 			return err
 		}
@@ -214,11 +185,7 @@ func init() {
 		}
 
 		if s.ID != "" {
-			remoteSchemas[s.ID] = &s
-		}
-
-		if len(s.Vocabulary) > 0 {
-			remoteMetaSchemas = append(remoteMetaSchemas, &s)
+			docs[s.ID] = &s
 		}
 
 		return nil
@@ -226,76 +193,93 @@ func init() {
 	if err != nil {
 		panic("loading metaschemas: " + err.Error())
 	}
+
+	return docs
 }
 
-// suiteRemoteResolver resolves URIs from the remoteSchemas map.
-type suiteRemoteResolver struct{}
+// suiteResolver resolves URIs from the documents one group serves and the
+// vendored metaschemas.
+type suiteResolver map[string]*jsonschema.Schema
 
-func (suiteRemoteResolver) ResolveRef(_ context.Context, uri string) (*jsonschema.Schema, error) {
-	if s, ok := remoteSchemas[uri]; ok {
-		return s, nil
-	}
-
-	// Try with trailing "#" for schemas whose $id includes an empty
-	// fragment (e.g. Draft 7 metaschema "http://json-schema.org/draft-07/schema#").
-	if s, ok := remoteSchemas[uri+"#"]; ok {
-		return s, nil
+func (r suiteResolver) ResolveRef(_ context.Context, uri string) (*jsonschema.Schema, error) {
+	// A $id that includes an empty fragment, such as the Draft-07 metaschema's
+	// "http://json-schema.org/draft-07/schema#", answers for the URI without it.
+	for _, key := range []string{uri, uri + "#"} {
+		if s, ok := r[key]; ok {
+			return s, nil
+		}
 	}
 
 	return nil, jsonschema.ErrNotResolved
 }
 
-// suiteBaseOpts returns the standard ValidateOption set for suite tests,
-// including the remote ref resolver and the metaschema lookup.
-func suiteBaseOpts() []jsonschema.ValidateOption {
+// newSuiteResolver returns the resolver for one group: the vendored
+// metaschemas, overlaid with the external schemas the group serves. Two groups
+// may serve different documents under one URI, so the resolver never outlives
+// its group.
+func newSuiteResolver(tb testing.TB, group testsuite.Group) suiteResolver {
+	tb.Helper()
+
+	resolver := suiteResolver(maps.Clone(metaSchemaDocs))
+
+	for uri, raw := range group.ExternalSchemas {
+		s, err := jsonschema.ParseSchema(raw)
+		require.NoError(tb, err, "parse external schema %s", uri)
+
+		resolver[uri] = s
+	}
+
+	return resolver
+}
+
+// suiteResolverOpts returns the ValidateOption set that serves a resolver's
+// documents, both as $ref targets and as the metaschemas $schema names.
+func suiteResolverOpts(resolver suiteResolver) []jsonschema.ValidateOption {
 	metaSchemas := jsonschema.SchemaMap{}
-	for _, ms := range remoteMetaSchemas {
-		metaSchemas[ms.ID] = ms
+
+	for uri, s := range resolver {
+		if len(s.Vocabulary) > 0 {
+			metaSchemas[uri] = s
+		}
 	}
 
 	return []jsonschema.ValidateOption{
-		jsonschema.WithRefResolver(suiteRemoteResolver{}),
+		jsonschema.WithRefResolver(resolver),
 		jsonschema.WithMetaSchemaResolver(metaSchemas),
 	}
 }
 
-// suiteFile is one vendored suite file with everything needed to run it.
+// suiteFile is one vendored suite file as one draft reads it.
 type suiteFile struct {
-	// The draft directory name, "draft7" or "draft2020-12".
+	// The draft name, "draft7" or "draft2020-12".
 	draft string
 
-	// The sub-directory below the draft, one of suiteTiers.
+	// The sub-directory below the tests directory, one of suiteTiers.
 	tier string
 
 	// The base name, which is also the subtest name.
 	fileName string
 
-	// The file's path on disk.
-	path string
-
-	// The suiteSkips key for the file, the path relative to
-	// testdata/suite with forward slashes. The shouldSkip helper appends the
-	// group and test descriptions to it, and TestSuiteSkipsAreLive turns it
-	// back into a path, so its spelling is load-bearing.
+	// The suiteSkips key for the file, the draft name followed by the path
+	// relative to testdata/suite/tests, with forward slashes. The shouldSkip
+	// helper appends the group and test descriptions to it.
 	pathKey string
 
 	// The $schema injected into a group schema that declares none.
 	schemaURI string
 
-	// The validate options the file runs under, the base set plus the
-	// per-file format and content gates.
-	opts []jsonschema.ValidateOption
+	// The groups that apply to the draft, never empty.
+	groups []testsuite.Group
 }
 
-// suiteFiles enumerates every vendored suite file across both drafts and all
-// three tiers. It is the single enumeration of the suite. The three conformance
-// tests and the inline differential all draw their files from it, so the
-// differential cannot drift from what the conformance tests run.
+// suiteFiles enumerates every vendored suite file under both drafts and both
+// tiers, leaving out a file that holds no group for the draft. It is the single
+// enumeration of the suite. The conformance tests and the inline differential
+// all draw their files from it, so the differential cannot drift from what the
+// conformance tests run.
 //
-// Each row carries its own options slice, since suiteBaseOpts builds a fresh
-// metaschema map per call. Every draft and tier directory must hold at least
-// one file, so an emptied directory fails whichever test calls this, not only
-// the one that owns that tier.
+// Every draft must find at least one file in each tier, so an emptied directory
+// fails whichever test calls this, not only the one that owns that tier.
 func suiteFiles(tb testing.TB) []suiteFile {
 	tb.Helper()
 
@@ -303,56 +287,63 @@ func suiteFiles(tb testing.TB) []suiteFile {
 
 	for _, draft := range suiteDrafts {
 		for _, tier := range suiteTiers {
-			dir := filepath.Join("testdata", "suite", draft.name)
-			if tier != "" {
-				dir = filepath.Join(dir, filepath.FromSlash(tier))
-			}
+			dir := filepath.Join("testdata", "suite", "tests", tier)
 
 			matches, err := filepath.Glob(filepath.Join(dir, "*.json"))
 			require.NoError(tb, err)
-			require.NotEmpty(tb, matches, "no suite files in %s", dir)
+
+			before := len(files)
 
 			for _, path := range matches {
-				fileName := filepath.Base(path)
+				groups, err := testsuite.Load(path, draft.release)
+				require.NoError(tb, err)
 
-				// The key joins its parts with slashes rather than going
-				// through filepath.Rel, which would yield host separators.
-				pathKey := draft.name + "/" + fileName
-				if tier != "" {
-					pathKey = draft.name + "/" + tier + "/" + fileName
+				if len(groups) == 0 {
+					continue
 				}
+
+				fileName := filepath.Base(path)
 
 				files = append(files, suiteFile{
 					draft:     draft.name,
 					tier:      tier,
 					fileName:  fileName,
-					path:      path,
-					pathKey:   pathKey,
+					pathKey:   slashpath.Join(draft.name, tier, fileName),
 					schemaURI: draft.schemaURI,
-					opts:      suiteFileOpts(tier, fileName),
+					groups:    groups,
 				})
 			}
+
+			require.Greater(tb, len(files), before, "no %s suite files in %s", draft.name, dir)
 		}
 	}
 
 	return files
 }
 
-// suiteFileOpts returns the validate options one suite file runs under.
-func suiteFileOpts(tier, fileName string) []jsonschema.ValidateOption {
-	opts := suiteBaseOpts()
+// suiteGroupOpts returns the validate options one group of a suite file runs
+// under: the documents the group serves, and the gates its tags and its file
+// call for. A tag this function does not know fails the test, since the group
+// expects a behavior nothing has configured.
+func suiteGroupOpts(tb testing.TB, file suiteFile, group testsuite.Group) []jsonschema.ValidateOption {
+	tb.Helper()
 
-	switch {
-	case tier == "optional/format":
-		// The optional format suite tests format as an assertion. Under Draft
-		// 2020-12 format is annotation-only by default, so opt in explicitly;
-		// Draft-07 asserts regardless.
-		opts = append(opts, jsonschema.WithFormats(true))
-	case tier == "" && fileName == "format.json":
-		// Format.json tests annotation-only behavior. Format must not cause
-		// validation failures.
-		opts = append(opts, jsonschema.WithFormats(false))
-	case tier == "optional" && fileName == "content.json":
+	opts := suiteResolverOpts(newSuiteResolver(tb, group))
+
+	for _, tag := range group.Tags {
+		switch tag {
+		case testsuite.TagFormatAssertion:
+			// Format is annotation-only by default under Draft 2020-12.
+			opts = append(opts, jsonschema.WithFormats(true))
+		case testsuite.TagFormatAnnotation:
+			// Format asserts by default under Draft-07.
+			opts = append(opts, jsonschema.WithFormats(false))
+		default:
+			require.Failf(tb, "unknown suite tag", "%s: group %q: %q", file.pathKey, group.Description, tag)
+		}
+	}
+
+	if file.tier == "optional" && file.fileName == "content.json" {
 		// The optional content suite asserts contentEncoding and
 		// contentMediaType, which are annotation-only by default.
 		opts = append(opts, jsonschema.WithContent(true))
@@ -362,10 +353,8 @@ func suiteFileOpts(tier, fileName string) []jsonschema.ValidateOption {
 }
 
 // runSuiteTier runs every suite file in one tier, grouped by draft. The two
-// levels of subtest, the draft then the file, keep every subtest name byte
-// identical to what the three tests produced before they shared this helper.
-// The suiteSkips key is file.pathKey, which carries the tier segment the
-// subtest name omits.
+// levels of subtest are the draft and then the file. The suiteSkips key is
+// file.pathKey, which carries the tier segment the subtest name omits.
 func runSuiteTier(t *testing.T, tier string) {
 	t.Helper()
 
@@ -389,7 +378,7 @@ func runSuiteTier(t *testing.T, tier string) {
 				t.Run(file.fileName, func(t *testing.T) {
 					t.Parallel()
 
-					runSuiteFile(t, file.path, file.pathKey, file.schemaURI, file.opts...)
+					runSuiteFile(t, file)
 				})
 			}
 		})
@@ -418,15 +407,7 @@ func TestSuitePinIsRecorded(t *testing.T) {
 	require.Regexp(t, `^[0-9a-f]{40}$`, pin, "COMMIT must hold one full commit hash")
 }
 
-// TestSuiteFormat runs optional format tests from the JSON Schema Test Suite.
-func TestSuiteFormat(t *testing.T) {
-	t.Parallel()
-
-	runSuiteTier(t, "optional/format")
-}
-
-// TestSuiteOptional runs the optional (non-format) files from the JSON Schema
-// Test Suite. These exercise behavior that the spec leaves implementation
+// TestSuiteOptional runs the optional files from the JSON Schema Test Suite. These exercise behavior that the spec leaves implementation
 // defined (bignum precision, content assertion, ECMA-262 regex, unknown
 // keywords, $id/$anchor/$dynamicRef edge cases). Cases that depend on behavior
 // this package documents as a deviation (e.g. Go RE2 instead of ECMA 262, or
@@ -438,43 +419,30 @@ func TestSuiteOptional(t *testing.T) {
 	runSuiteTier(t, "optional")
 }
 
-// loadSuiteGroups reads one suite file and decodes its test groups.
-func loadSuiteGroups(tb testing.TB, path string) []suiteGroup {
-	tb.Helper()
-
-	data, err := os.ReadFile(path)
-	require.NoError(tb, err)
-
-	var groups []suiteGroup
-
-	require.NoError(tb, json.Unmarshal(data, &groups))
-
-	return groups
-}
-
 // runSuiteFile runs every test group in one suite file.
-func runSuiteFile(t *testing.T, path, pathKey, schemaURI string, opts ...jsonschema.ValidateOption) {
+func runSuiteFile(t *testing.T, file suiteFile) {
 	t.Helper()
 
-	if reason, ok := shouldSkip(pathKey, "", ""); ok {
+	if reason, ok := shouldSkip(file.pathKey, "", ""); ok {
 		t.Skip(reason)
 	}
 
-	for _, group := range loadSuiteGroups(t, path) {
+	for _, group := range file.groups {
 		t.Run(group.Description, func(t *testing.T) {
 			t.Parallel()
 
-			if reason, ok := shouldSkip(pathKey, group.Description, ""); ok {
+			if reason, ok := shouldSkip(file.pathKey, group.Description, ""); ok {
 				t.Skip(reason)
 			}
 
-			schema := unmarshalTestSchema(t, group.Schema, schemaURI)
+			schema := unmarshalTestSchema(t, group.Schema, file.schemaURI)
+			opts := suiteGroupOpts(t, file, group)
 
 			for _, tc := range group.Tests {
 				t.Run(tc.Description, func(t *testing.T) {
 					t.Parallel()
 
-					if reason, ok := shouldSkip(pathKey, group.Description, tc.Description); ok {
+					if reason, ok := shouldSkip(file.pathKey, group.Description, tc.Description); ok {
 						t.Skip(reason)
 					}
 
@@ -491,7 +459,8 @@ func runSuiteFile(t *testing.T, path, pathKey, schemaURI string, opts ...jsonsch
 }
 
 // unmarshalTestSchema deserializes a test schema from JSON.
-// It injects $schema if not present, based on the draft.
+// It injects $schema if not present, based on the draft. ParseSchema keeps the
+// exact const and enum numbers that unmarshaling into a Schema rounds.
 func unmarshalTestSchema(t *testing.T, raw jsontext.Value, schemaURI string) *jsonschema.Schema {
 	t.Helper()
 
@@ -505,16 +474,15 @@ func unmarshalTestSchema(t *testing.T, raw jsontext.Value, schemaURI string) *js
 		return &jsonschema.Schema{Schema: schemaURI, Not: &jsonschema.Schema{}}
 	}
 
-	var s jsonschema.Schema
-
-	require.NoError(t, json.Unmarshal(raw, &s))
+	s, err := jsonschema.ParseSchema(raw)
+	require.NoError(t, err)
 
 	// Inject $schema if not present.
 	if s.Schema == "" {
 		s.Schema = schemaURI
 	}
 
-	return &s
+	return s
 }
 
 // shouldSkip checks whether a test should be skipped at file, group, or test level.
@@ -542,61 +510,41 @@ func shouldSkip(fileKey, group, test string) (skipReason, bool) {
 }
 
 // TestSuiteSkipsAreLive asserts every suiteSkips key names a real suite file
-// and, for group- or test-scoped keys, a real group and test within it. It
-// fails on typos and on keys left stale when the upstream suite renames or
-// drops a case, so a skip can never silently hide a case that should run.
+// and, for group- or test-scoped keys, a real group and test within it that
+// applies to the key's draft. It fails on typos and on keys left stale when the
+// upstream suite renames or drops a case, so a skip can never silently hide a
+// case that should run.
 func TestSuiteSkipsAreLive(t *testing.T) {
 	t.Parallel()
 
-	const ext = ".json"
+	valid := map[string]struct{}{}
+
+	for _, file := range suiteFiles(t) {
+		valid[file.pathKey] = struct{}{}
+
+		for _, group := range file.groups {
+			groupKey := file.pathKey + "/" + group.Description
+			valid[groupKey] = struct{}{}
+
+			for _, tc := range group.Tests {
+				valid[groupKey+"/"+tc.Description] = struct{}{}
+			}
+		}
+	}
 
 	for key := range suiteSkips {
-		t.Run(key, func(t *testing.T) {
-			t.Parallel()
-
-			idx := strings.Index(key, ext)
-			require.NotEqual(t, -1, idx, "skip key must reference a %s file", ext)
-
-			fileKey := key[:idx+len(ext)]
-			remainder := strings.TrimPrefix(key[idx+len(ext):], "/")
-
-			path := filepath.Join("testdata", "suite", filepath.FromSlash(fileKey))
-
-			data, err := os.ReadFile(path)
-			require.NoError(t, err, "skip key references a missing file: %s", path)
-
-			// File-level skip: the file existing is all there is to check.
-			if remainder == "" {
-				return
-			}
-
-			var groups []suiteGroup
-
-			require.NoError(t, json.Unmarshal(data, &groups))
-
-			// A remainder is valid if it matches a group description or a
-			// "group/test" pair. Building the set tolerates "/" inside a
-			// description, which splitting the key would not.
-			valid := map[string]struct{}{}
-			for _, group := range groups {
-				valid[group.Description] = struct{}{}
-				for _, tc := range group.Tests {
-					valid[group.Description+"/"+tc.Description] = struct{}{}
-				}
-			}
-
-			_, ok := valid[remainder]
-			assert.True(t, ok, "skip key names no group or test in %s: %q", fileKey, remainder)
-		})
+		assert.Contains(t, valid, key, "skip key names no file, group, or test")
 	}
 }
 
-// suiteInlineOpts returns the inline options matching suiteBaseOpts. Only the
+// suiteInlineOpts returns the inline options matching suiteGroupOpts. Only the
 // ref resolver carries over. WithRefResolver returns a RefOption serving both
 // engines, while the metaschema resolver and the format and content gates are
 // validation concerns the inliner has no use for.
-func suiteInlineOpts() []jsonschema.InlineOption {
-	return []jsonschema.InlineOption{jsonschema.WithRefResolver(suiteRemoteResolver{})}
+func suiteInlineOpts(tb testing.TB, group testsuite.Group) []jsonschema.InlineOption {
+	tb.Helper()
+
+	return []jsonschema.InlineOption{jsonschema.WithRefResolver(newSuiteResolver(tb, group))}
 }
 
 // TestSuiteInlineAgrees runs every group schema in the vendored suite through
@@ -616,14 +564,14 @@ func TestSuiteInlineAgrees(t *testing.T) {
 		t.Run(file.pathKey, func(t *testing.T) {
 			t.Parallel()
 
-			for _, group := range loadSuiteGroups(t, file.path) {
+			for _, group := range file.groups {
 				t.Run(group.Description, func(t *testing.T) {
 					t.Parallel()
 
 					schema := unmarshalTestSchema(t, group.Schema, file.schemaURI)
 
 					pipelines, reason := refEngines(
-						t.Context(), t, schema, file.opts, suiteInlineOpts(),
+						t.Context(), t, schema, suiteGroupOpts(t, file, group), suiteInlineOpts(t, group),
 					)
 					// The suite serves every remote it references, so a miss
 					// here is an Inline resolution bug, never a deferred fetch.
@@ -866,10 +814,12 @@ func TestInlineDifferentialSkipsAreLive(t *testing.T) {
 	compared := 0
 
 	for _, file := range suiteFiles(t) {
-		for _, group := range loadSuiteGroups(t, file.path) {
+		for _, group := range file.groups {
 			schema := unmarshalTestSchema(t, group.Schema, file.schemaURI)
 
-			_, reason := refEngines(t.Context(), t, schema, file.opts, suiteInlineOpts())
+			_, reason := refEngines(
+				t.Context(), t, schema, suiteGroupOpts(t, file, group), suiteInlineOpts(t, group),
+			)
 			if reason != "" {
 				seen[reason]++
 

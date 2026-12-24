@@ -2,11 +2,15 @@ package schemaclone_test
 
 import (
 	"bytes"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/google/jsonschema-go/jsonschema"
@@ -15,17 +19,17 @@ import (
 
 	upstream "go.jacobcolvin.com/x/jsonschema"
 	"go.jacobcolvin.com/x/jsonschema/internal/schemaclone"
+	"go.jacobcolvin.com/x/jsonschema/internal/testsuite"
 )
 
-// corpusRoots are the vendored schema corpora: the official test suite (its
-// keyword files, their optional/ subdirectories, and the remotes served to $ref
-// tests) and the official metaschemas. Between them they exercise every keyword
-// and every sub-schema shape the package supports, which is what makes them the
-// fidelity oracle a hand-written table cannot be.
-var corpusRoots = []string{
-	filepath.Join("..", "..", "testdata", "suite"),
-	filepath.Join("..", "..", "testdata", "metaschemas"),
-}
+// The vendored schema corpora: the official test suite, with the external
+// schemas its groups serve to $ref, and the official metaschemas. Between them
+// they exercise every keyword and every sub-schema shape the package supports,
+// which is what makes them the fidelity oracle a hand-written table cannot be.
+var (
+	suiteRoot      = filepath.Join("..", "..", "testdata", "suite")
+	metaSchemaRoot = filepath.Join("..", "..", "testdata", "metaschemas")
+)
 
 // TestCloneCorpusFidelity asserts the load-bearing property over every vendored
 // schema. The copy is value-equal to its source and shares no container with
@@ -87,7 +91,7 @@ func corpusFiles(t *testing.T) []string {
 
 	var files []string
 
-	for _, root := range corpusRoots {
+	for _, root := range []string{suiteRoot, metaSchemaRoot} {
 		err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 			if err != nil {
 				return err
@@ -105,41 +109,45 @@ func corpusFiles(t *testing.T) []string {
 	return files
 }
 
-// schemasIn reads the schemas out of one corpus file. A suite keyword file is an
-// array of test groups, each carrying one schema; a remote fixture and a
-// metaschema are each a bare schema document.
+// schemasIn reads the schemas out of one corpus file. A suite file holds test
+// groups, each carrying one schema and the external schemas it references. Only
+// the groups for a supported draft are read, since a schema of an older one need
+// not fit the Schema struct. A metaschema is a bare schema document.
 func schemasIn(t *testing.T, path string) []*jsonschema.Schema {
 	t.Helper()
 
-	data, err := os.ReadFile(path)
-	require.NoError(t, err)
+	var documents []jsontext.Value
 
-	if bytes.HasPrefix(bytes.TrimSpace(data), []byte("[")) {
-		var groups []struct {
-			Schema *jsonschema.Schema `json:"schema"`
-		}
+	if strings.HasPrefix(path, suiteRoot) {
+		for _, release := range []testsuite.Release{testsuite.Draft7, testsuite.Draft2020} {
+			groups, err := testsuite.Load(path, release)
+			require.NoError(t, err)
 
-		require.NoError(t, json.Unmarshal(data, &groups), "reading %s", path)
-
-		schemas := make([]*jsonschema.Schema, 0, len(groups))
-		for _, group := range groups {
-			if group.Schema != nil {
-				schemas = append(schemas, group.Schema)
+			for _, group := range groups {
+				documents = append(documents, group.Schema)
+				documents = slices.AppendSeq(documents, maps.Values(group.ExternalSchemas))
 			}
 		}
+	} else {
+		data, err := os.ReadFile(path)
+		require.NoError(t, err)
 
-		return schemas
+		documents = append(documents, data)
 	}
 
-	var schema *jsonschema.Schema
+	schemas := make([]*jsonschema.Schema, 0, len(documents))
 
-	require.NoError(t, json.Unmarshal(data, &schema), "reading %s", path)
+	for _, document := range documents {
+		var schema *jsonschema.Schema
 
-	if schema == nil {
-		return nil
+		require.NoError(t, json.Unmarshal(document, &schema), "reading %s", path)
+
+		if schema != nil {
+			schemas = append(schemas, schema)
+		}
 	}
 
-	return []*jsonschema.Schema{schema}
+	return schemas
 }
 
 // assertDisjoint asserts that the copy reuses none of the source's nodes or
