@@ -4,6 +4,7 @@ import (
 	"errors"
 	"image"
 	"io"
+	"strings"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -168,7 +169,9 @@ func (p *Player) View() tea.View {
 		}
 	}
 
-	v := tea.NewView(RenderFrame(p.resized, p.cols, p.rows))
+	// A trailing newline makes the content one line taller than the screen, and
+	// Bubble Tea then redraws every row instead of only the changed ones.
+	v := tea.NewView(strings.TrimSuffix(RenderFrame(p.resized, p.cols, p.rows), "\n"))
 	v.AltScreen = true
 
 	return v

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"image"
 	"io"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -313,7 +314,7 @@ func TestPlayerViewShowsLoadingThenFrame(t *testing.T) {
 
 	rendered := p.View()
 	assert.True(t, rendered.AltScreen)
-	assert.Equal(t, ansivideo.RenderFrame(frame, cols, rows), rendered.Content,
+	assert.Equal(t, strings.TrimSuffix(ansivideo.RenderFrame(frame, cols, rows), "\n"), rendered.Content,
 		"a frame at the exact size renders without re-scaling")
 }
 
@@ -337,7 +338,7 @@ func TestPlayerViewResizesMismatchedFrame(t *testing.T) {
 	rendered := p.View()
 
 	want := ansivideo.RenderFrame(ansivideo.Resize(frame, cols, rows), cols, rows)
-	assert.Equal(t, want, rendered.Content)
+	assert.Equal(t, strings.TrimSuffix(want, "\n"), rendered.Content)
 }
 
 func TestPlayerReadCommandDeliversFramesThenEnd(t *testing.T) {
