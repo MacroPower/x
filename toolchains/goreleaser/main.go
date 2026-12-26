@@ -1,8 +1,7 @@
 // Goreleaser provides reusable GoReleaser CI primitives: a goreleaser-equipped
-// build base, config validation, a git-repo bootstrap, and the pure
-// tag/digest helpers shared by release pipelines. The full release
-// orchestration (publishing, signing, runtime images) stays in each project's
-// own CI module, which composes these primitives.
+// build base, config validation, a git-repo bootstrap, and a platform check for
+// built binaries. The image toolchain publishes and signs container images. The
+// CI module of each project composes both into a release pipeline.
 package goreleaser
 
 import (
@@ -235,57 +234,4 @@ func (m *Goreleaser) VerifyBinaryPlatform(
 	}
 
 	return nil
-}
-
-// ---------------------------------------------------------------------------
-// Version + digest helpers (pure; logic lives in the release subpackage so it
-// is unit-testable without a live engine)
-// ---------------------------------------------------------------------------
-
-// IsPrerelease reports whether the version tag contains a pre-release
-// identifier (e.g. "v1.0.0-rc.1").
-func (m *Goreleaser) IsPrerelease(
-	// Version tag (e.g. "v1.2.3").
-	tag string,
-) bool {
-	return release.IsPrerelease(tag)
-}
-
-// VersionTags returns the image tags derived from a version tag string.
-// For example, "v1.2.3" yields ["latest", "v1.2.3", "v1", "v1.2"].
-// Pre-release versions (e.g. "v1.0.0-rc.1") yield only the exact tag.
-func (m *Goreleaser) VersionTags(
-	// Version tag (e.g. "v1.2.3").
-	tag string,
-) []string {
-	return release.VersionTags(tag)
-}
-
-// DeduplicateDigests returns unique image references from a list, keeping
-// only the first occurrence of each sha256 digest.
-func (m *Goreleaser) DeduplicateDigests(
-	// Image references (e.g. "registry/image:tag@sha256:hex").
-	refs []string,
-) []string {
-	return release.DeduplicateDigests(refs)
-}
-
-// FormatDigestChecksums converts publish output references to the checksums
-// format expected by actions/attest-build-provenance. Each reference has the
-// form "registry/image:tag@sha256:hex"; this emits "hex  registry/image:tag"
-// lines, deduplicating by digest.
-func (m *Goreleaser) FormatDigestChecksums(
-	// Image references (e.g. "registry/image:tag@sha256:hex").
-	refs []string,
-) string {
-	return release.FormatDigestChecksums(refs)
-}
-
-// RegistryHost extracts the host (with optional port) from a registry address.
-// For example, "ghcr.io/acme/app" returns "ghcr.io".
-func (m *Goreleaser) RegistryHost(
-	// Registry address (e.g. "ghcr.io/acme/app").
-	registry string,
-) string {
-	return release.RegistryHost(registry)
 }

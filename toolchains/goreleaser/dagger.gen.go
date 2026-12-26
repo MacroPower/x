@@ -117,20 +117,6 @@ func DaggerDispatch(ctx context.Context, parentJSON []byte, parentName string, f
 				panic(fmt.Errorf("%s: %w", "failed to unmarshal parent object", err))
 			}
 			return (*Goreleaser).CheckBase(&parent), nil
-		case "DeduplicateDigests":
-			var parent Goreleaser
-			err = json.Unmarshal(parentJSON, &parent)
-			if err != nil {
-				panic(fmt.Errorf("%s: %w", "failed to unmarshal parent object", err))
-			}
-			var refs []string
-			if inputArgs["refs"] != nil {
-				err = json.Unmarshal([]byte(inputArgs["refs"]), &refs)
-				if err != nil {
-					panic(fmt.Errorf("%s: %w", "failed to unmarshal input arg refs", err))
-				}
-			}
-			return (*Goreleaser).DeduplicateDigests(&parent, refs), nil
 		case "EnsureGitRepo":
 			var parent Goreleaser
 			err = json.Unmarshal(parentJSON, &parent)
@@ -152,20 +138,6 @@ func DaggerDispatch(ctx context.Context, parentJSON []byte, parentName string, f
 				}
 			}
 			return (*Goreleaser).EnsureGitRepo(&parent, ctr, remoteUrl), nil
-		case "FormatDigestChecksums":
-			var parent Goreleaser
-			err = json.Unmarshal(parentJSON, &parent)
-			if err != nil {
-				panic(fmt.Errorf("%s: %w", "failed to unmarshal parent object", err))
-			}
-			var refs []string
-			if inputArgs["refs"] != nil {
-				err = json.Unmarshal([]byte(inputArgs["refs"]), &refs)
-				if err != nil {
-					panic(fmt.Errorf("%s: %w", "failed to unmarshal input arg refs", err))
-				}
-			}
-			return (*Goreleaser).FormatDigestChecksums(&parent, refs), nil
 		case "GoreleaserBase":
 			var parent Goreleaser
 			err = json.Unmarshal(parentJSON, &parent)
@@ -173,83 +145,6 @@ func DaggerDispatch(ctx context.Context, parentJSON []byte, parentName string, f
 				panic(fmt.Errorf("%s: %w", "failed to unmarshal parent object", err))
 			}
 			return (*Goreleaser).GoreleaserBase(&parent), nil
-		case "IsPrerelease":
-			var parent Goreleaser
-			err = json.Unmarshal(parentJSON, &parent)
-			if err != nil {
-				panic(fmt.Errorf("%s: %w", "failed to unmarshal parent object", err))
-			}
-			var tag string
-			if inputArgs["tag"] != nil {
-				err = json.Unmarshal([]byte(inputArgs["tag"]), &tag)
-				if err != nil {
-					panic(fmt.Errorf("%s: %w", "failed to unmarshal input arg tag", err))
-				}
-			}
-			return (*Goreleaser).IsPrerelease(&parent, tag), nil
-		case "RegistryHost":
-			var parent Goreleaser
-			err = json.Unmarshal(parentJSON, &parent)
-			if err != nil {
-				panic(fmt.Errorf("%s: %w", "failed to unmarshal parent object", err))
-			}
-			var registry string
-			if inputArgs["registry"] != nil {
-				err = json.Unmarshal([]byte(inputArgs["registry"]), &registry)
-				if err != nil {
-					panic(fmt.Errorf("%s: %w", "failed to unmarshal input arg registry", err))
-				}
-			}
-			return (*Goreleaser).RegistryHost(&parent, registry), nil
-		case "SignKeyless":
-			var parent Goreleaser
-			err = json.Unmarshal(parentJSON, &parent)
-			if err != nil {
-				panic(fmt.Errorf("%s: %w", "failed to unmarshal parent object", err))
-			}
-			var digests []string
-			if inputArgs["digests"] != nil {
-				err = json.Unmarshal([]byte(inputArgs["digests"]), &digests)
-				if err != nil {
-					panic(fmt.Errorf("%s: %w", "failed to unmarshal input arg digests", err))
-				}
-			}
-			var oidcRequestUrl string
-			if inputArgs["oidcRequestURL"] != nil {
-				err = json.Unmarshal([]byte(inputArgs["oidcRequestURL"]), &oidcRequestUrl)
-				if err != nil {
-					panic(fmt.Errorf("%s: %w", "failed to unmarshal input arg oidcRequestURL", err))
-				}
-			}
-			var oidcRequestToken *core.Secret
-			if inputArgs["oidcRequestToken"] != nil {
-				err = json.Unmarshal([]byte(inputArgs["oidcRequestToken"]), &oidcRequestToken)
-				if err != nil {
-					panic(fmt.Errorf("%s: %w", "failed to unmarshal input arg oidcRequestToken", err))
-				}
-			}
-			var registryHost string
-			if inputArgs["registryHost"] != nil {
-				err = json.Unmarshal([]byte(inputArgs["registryHost"]), &registryHost)
-				if err != nil {
-					panic(fmt.Errorf("%s: %w", "failed to unmarshal input arg registryHost", err))
-				}
-			}
-			var registryUsername string
-			if inputArgs["registryUsername"] != nil {
-				err = json.Unmarshal([]byte(inputArgs["registryUsername"]), &registryUsername)
-				if err != nil {
-					panic(fmt.Errorf("%s: %w", "failed to unmarshal input arg registryUsername", err))
-				}
-			}
-			var registryPassword *core.Secret
-			if inputArgs["registryPassword"] != nil {
-				err = json.Unmarshal([]byte(inputArgs["registryPassword"]), &registryPassword)
-				if err != nil {
-					panic(fmt.Errorf("%s: %w", "failed to unmarshal input arg registryPassword", err))
-				}
-			}
-			return nil, (*Goreleaser).SignKeyless(&parent, ctx, digests, oidcRequestUrl, oidcRequestToken, registryHost, registryUsername, registryPassword)
 		case "VerifyBinaryPlatform":
 			var parent Goreleaser
 			err = json.Unmarshal(parentJSON, &parent)
@@ -271,20 +166,6 @@ func DaggerDispatch(ctx context.Context, parentJSON []byte, parentName string, f
 				}
 			}
 			return nil, (*Goreleaser).VerifyBinaryPlatform(&parent, ctx, bin, platform)
-		case "VersionTags":
-			var parent Goreleaser
-			err = json.Unmarshal(parentJSON, &parent)
-			if err != nil {
-				panic(fmt.Errorf("%s: %w", "failed to unmarshal parent object", err))
-			}
-			var tag string
-			if inputArgs["tag"] != nil {
-				err = json.Unmarshal([]byte(inputArgs["tag"]), &tag)
-				if err != nil {
-					panic(fmt.Errorf("%s: %w", "failed to unmarshal input arg tag", err))
-				}
-			}
-			return (*Goreleaser).VersionTags(&parent, tag), nil
 		case "WithCosign":
 			var parent Goreleaser
 			err = json.Unmarshal(parentJSON, &parent)

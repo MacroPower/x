@@ -21,25 +21,34 @@ referenced remotely as `github.com/MacroPower/x/toolchains/<module>@<ref>`.
   tooling they pair with (Tier A): `goreleaser-base` (a Go base + the goreleaser
   binary), `binary`/`with-goreleaser` (install the goreleaser binary onto another
   container), `check-base`, `check` (+check, validates `.goreleaser.yaml`),
-  `ensure-git-repo` (worktree-aware git bootstrap),
+  `ensure-git-repo` (worktree-aware git bootstrap), and
   `verify-binary-platform` (asserts a built binary's arch matches its target,
-  catching cross-compilation mismatches), and the pure tag/digest helpers
-  `version-tags`/`is-prerelease`/`deduplicate-digests`/`format-digest-checksums`/
-  `registry-host` (logic lives in the `release` subpackage with plain `go test`
-  unit tests). The cosign and syft tooling lives here too, since the release
-  pipeline drives all three together: `with-cosign`/`with-syft` install those
-  binaries onto a release container (where GoReleaser's sign and sbom steps
-  invoke them), and `sign-keyless` signs published image digests with Sigstore
-  keyless signing (Fulcio + Rekor; signs concurrently, callers deduplicate
-  digests first, and a Docker config is mounted for cosign's own registry
-  requests when credentials are supplied). The cosign and syft versions are
-  pinned once here; the `tests/` submodule exercises `with-cosign`/`with-syft`
-  (the binaries run) and the `sign-keyless` empty-digest no-op, while real
-  signing is covered through the consumer release pipelines. It is
-  **independent** of the `go` toolchain — pass the consumer's Go base via the
-  `base` arg so it reuses those caches. The full release pipeline (publish/sign/
-  runtime images) stays in each project's `*-ci` module, which composes these
-  primitives. `release-base` + `snapshot` are the planned Tier B follow-up.
+  catching cross-compilation mismatches). `with-cosign`/`with-syft` install
+  those binaries onto a release container, where GoReleaser's sign and sbom
+  steps invoke them. It is **independent** of the `go` toolchain — pass the
+  consumer's Go base via the `base` arg so it reuses those caches. Each
+  project's `*-ci` module builds its runtime images and composes these
+  primitives with the `image` toolchain, which publishes and signs the images.
+  `release-base` + `snapshot` are the planned Tier B follow-up.
+- **`image`**: Publishes container images. `publish` pushes a multi-platform
+  image under each tag and returns one reference for each tag. It signs the
+  image with cosign keyless signing (Fulcio and Rekor) when the caller passes an
+  OIDC token. It pushes and signs the first tag before it moves the others, so
+  callers pass the exact version first. `version-tags` returns the tags in that
+  order. `is-current` compares the source directory of an image with the
+  `definition` that `publish` recorded in a label, so a pipeline can skip an
+  unchanged image. `copy` copies an image to another repository and keeps its
+  digest, so a project can mirror upstream images. `platforms` lists the
+  platforms of an image in one request. `is-current`, `copy`, and `platforms`
+  try again after a delay when a registry reports a rate limit. `with-metadata`
+  sets the OCI labels and annotations.
+  `format-digest-checksums` returns the input of
+  `actions/attest-build-provenance`. The logic of the tag and digest helpers is
+  in the `release` subpackage, which has plain `go test` unit tests. The `tests/`
+  submodule publishes to a local registry service. It does not cover a
+  successful signature, because signing needs an OIDC token of GitHub Actions.
+  `image` and `goreleaser` each pin cosign, because `image` runs the cosign
+  image and `goreleaser` installs the binary. Update both pins together.
 - **`bench`** — Pipeline benchmark harness. A stage is a `*dagger.Container`
   rather than a closure, which is what lets the harness be shared at all
   (containers cross module boundaries, closures do not): `with-stage`

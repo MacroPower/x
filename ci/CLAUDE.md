@@ -28,7 +28,7 @@ keeps it for reproducibility.
 
 Both gates compose a sibling toolchain directly rather than running through
 devbox, because their tools are not on the devbox PATH — the same pattern the
-release functions use for `goreleaser`.
+release functions use for `goreleaser` and `image`.
 
 - `lint-actions` (+check) lints the GitHub Actions workflows for security issues
   by composing the `zizmor` toolchain. It pins `.github/zizmor.yaml` as the
@@ -62,11 +62,11 @@ manifest's optional `image` block (registry, description, runtime apt packages)
 opts the package into a published, signed container image; without it the
 package is binary-only. Adding a releasable package needs no edits here.
 
-These functions compose the `goreleaser` toolchain directly rather than going
-through devbox, because those tools are not on the devbox PATH. The goreleaser
-toolchain also installs cosign and syft (via its `with-cosign`/`with-syft`) and
-signs image digests (its `sign-keyless`), so the release pipeline depends on it
-alone.
+These functions compose the `goreleaser` and `image` toolchains directly rather
+than going through devbox, because those tools are not on the devbox PATH. The
+`goreleaser` toolchain also installs cosign and syft (via its
+`with-cosign`/`with-syft`). The `image` toolchain sets the OCI metadata of the
+container images, publishes them, and signs them.
 
 - `packages` / `image-packages` return the discovered package names (all, and
   those that build an image) as JSON arrays. The `build.yaml` and `security.yaml`
@@ -106,10 +106,10 @@ callers; `task release:check` validates every package and
   `image-packages` accessors.
 - Dependencies, listed under `clients` for the `ci` scope in the root
   `dagger.toml`: the `devbox` toolchain (checks), the
-  `goreleaser` toolchain (release, which carries the folded-in cosign and syft
-  tooling), the `security` toolchain (the vulnerability scan), and the `zizmor`
-  toolchain (the Actions workflow lint), all referenced relatively under
-  `../toolchains/`.
+  `goreleaser` toolchain (release builds, with cosign and syft), the `image`
+  toolchain (image publishing and signing), the `security` toolchain (the
+  vulnerability scan), and the `zizmor` toolchain (the Actions workflow lint),
+  all referenced relatively under `../toolchains/`.
 - It has no `tests/` submodule, so `task dagger:test` (which discovers suites
   under `toolchains/*/tests`) does not cover it.
 

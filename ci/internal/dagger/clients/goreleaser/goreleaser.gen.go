@@ -11,22 +11,18 @@ import (
 
 // Goreleaser provides reusable GoReleaser CI primitives. Create instances
 // with [New].
-type Goreleaser struct { // goreleaser (../../main.go:34:6)
+type Goreleaser struct { // goreleaser (../../main.go:33:6)
 	query *querybuilder.Selection
 	// refetchID is set when this object is built through a field marked
 	// @reevaluate: it fetches its ID on every use, so each use evaluates that
 	// field again.
 	refetchID bool
 
-	formatDigestChecksums *string
-	id                    *ID
-	image                 *string
-	isPrerelease          *bool
-	registryHost          *string
-	remoteUrl             *string
-	signKeyless           *Void
-	verifyBinaryPlatform  *Void
-	version               *string
+	id                   *ID
+	image                *string
+	remoteUrl            *string
+	verifyBinaryPlatform *Void
+	version              *string
 }
 
 func (r *Goreleaser) WithGraphQLQuery(q *querybuilder.Selection) *Goreleaser {
@@ -39,7 +35,7 @@ func (r *Goreleaser) WithGraphQLQuery(q *querybuilder.Selection) *Goreleaser {
 }
 
 // Base container to build on (typically the consumer's Go build base).
-func (r *Goreleaser) Base() *Container { // goreleaser (../../main.go:38:2)
+func (r *Goreleaser) Base() *Container { // goreleaser (../../main.go:37:2)
 	q := r.query.Select("base")
 
 	return new(Container).WithGraphQLQuery(q)
@@ -48,14 +44,14 @@ func (r *Goreleaser) Base() *Container { // goreleaser (../../main.go:38:2)
 // Binary returns the goreleaser executable, extracted from the configured image
 // so it can be layered onto another container (e.g. a release base alongside
 // cosign and syft).
-func (r *Goreleaser) Binary() *File { // goreleaser (../../main.go:113:1)
+func (r *Goreleaser) Binary() *File { // goreleaser (../../main.go:112:1)
 	q := r.query.Select("binary")
 
 	return new(File).WithGraphQLQuery(q)
 }
 
 // Check validates the GoReleaser configuration (.goreleaser.yaml) syntax.
-func (r *Goreleaser) Check() *Check { // goreleaser (../../main.go:147:1)
+func (r *Goreleaser) Check() *Check { // goreleaser (../../main.go:146:1)
 	q := r.query.Select("check")
 
 	return new(Check).WithGraphQLQuery(q)
@@ -63,22 +59,10 @@ func (r *Goreleaser) Check() *Check { // goreleaser (../../main.go:147:1)
 
 // CheckBase returns a container with goreleaser, the project source mounted
 // at /src, and a bootstrapped git repo -- sufficient for `goreleaser check`.
-func (r *Goreleaser) CheckBase() *Container { // goreleaser (../../main.go:137:1)
+func (r *Goreleaser) CheckBase() *Container { // goreleaser (../../main.go:136:1)
 	q := r.query.Select("checkBase")
 
 	return new(Container).WithGraphQLQuery(q)
-}
-
-// DeduplicateDigests returns unique image references from a list, keeping
-// only the first occurrence of each sha256 digest.
-func (r *Goreleaser) DeduplicateDigests(ctx context.Context, refs []string) ([]string, error) { // goreleaser (../../main.go:266:1)
-	q := r.query.Select("deduplicateDigests")
-	q = q.Arg("refs", refs)
-
-	var response []string
-
-	q = q.Bind(&response)
-	return response, q.Execute(ctx)
 }
 
 // GoreleaserEnsureGitRepoOpts contains options for Goreleaser.EnsureGitRepo
@@ -86,7 +70,7 @@ type GoreleaserEnsureGitRepoOpts struct {
 	//
 	// Remote URL to add as origin. When empty, no remote is configured.
 	//
-	RemoteURL string // goreleaser (../../main.go:169:2)
+	RemoteURL string // goreleaser (../../main.go:168:2)
 }
 
 // EnsureGitRepo ensures the container has a valid git repository at its
@@ -95,7 +79,7 @@ type GoreleaserEnsureGitRepoOpts struct {
 // in that case a full repository is initialized so tools like GoReleaser that
 // depend on committed files, dirty-tree detection, and version derivation
 // continue to work. A fixed committer date keeps the result cache-stable.
-func (r *Goreleaser) EnsureGitRepo(ctr *Container, opts ...GoreleaserEnsureGitRepoOpts) *Container { // goreleaser (../../main.go:164:1)
+func (r *Goreleaser) EnsureGitRepo(ctr *Container, opts ...GoreleaserEnsureGitRepoOpts) *Container { // goreleaser (../../main.go:163:1)
 	assertNotNil("ctr", ctr)
 	q := r.query.Select("ensureGitRepo")
 	for i := len(opts) - 1; i >= 0; i-- {
@@ -109,29 +93,12 @@ func (r *Goreleaser) EnsureGitRepo(ctr *Container, opts ...GoreleaserEnsureGitRe
 	return new(Container).WithGraphQLQuery(q)
 }
 
-// FormatDigestChecksums converts publish output references to the checksums
-// format expected by actions/attest-build-provenance. Each reference has the
-// form "registry/image:tag@sha256:hex"; this emits "hex  registry/image:tag"
-// lines, deduplicating by digest.
-func (r *Goreleaser) FormatDigestChecksums(ctx context.Context, refs []string) (string, error) { // goreleaser (../../main.go:277:1)
-	if r.formatDigestChecksums != nil {
-		return *r.formatDigestChecksums, nil
-	}
-	q := r.query.Select("formatDigestChecksums")
-	q = q.Arg("refs", refs)
-
-	var response string
-
-	q = q.Bind(&response)
-	return response, q.Execute(ctx)
-}
-
 // GoreleaserBase returns the base container with the goreleaser binary
 // installed. This is the common base for config checks and release builds;
 // callers mount source and bootstrap a git repo before running goreleaser.
 // The binary is copied out of the official image rather than running that
 // image directly, so it layers onto the caller's Go build environment.
-func (r *Goreleaser) GoreleaserBase() *Container { // goreleaser (../../main.go:131:1)
+func (r *Goreleaser) GoreleaserBase() *Container { // goreleaser (../../main.go:130:1)
 	q := r.query.Select("goreleaserBase")
 
 	return new(Container).WithGraphQLQuery(q)
@@ -194,7 +161,7 @@ func (r *Goreleaser) UnmarshalJSON(bs []byte) error {
 
 // goreleaser container image. Defaults to ghcr.io/goreleaser/goreleaser at
 // Version; override to pull from a mirror or air-gapped registry.
-func (r *Goreleaser) Image(ctx context.Context) (string, error) { // goreleaser (../../main.go:43:2)
+func (r *Goreleaser) Image(ctx context.Context) (string, error) { // goreleaser (../../main.go:42:2)
 	if r.image != nil {
 		return *r.image, nil
 	}
@@ -206,39 +173,9 @@ func (r *Goreleaser) Image(ctx context.Context) (string, error) { // goreleaser 
 	return response, q.Execute(ctx)
 }
 
-// IsPrerelease reports whether the version tag contains a pre-release
-// identifier (e.g. "v1.0.0-rc.1").
-func (r *Goreleaser) IsPrerelease(ctx context.Context, tag string) (bool, error) { // goreleaser (../../main.go:247:1)
-	if r.isPrerelease != nil {
-		return *r.isPrerelease, nil
-	}
-	q := r.query.Select("isPrerelease")
-	q = q.Arg("tag", tag)
-
-	var response bool
-
-	q = q.Bind(&response)
-	return response, q.Execute(ctx)
-}
-
-// RegistryHost extracts the host (with optional port) from a registry address.
-// For example, "ghcr.io/acme/app" returns "ghcr.io".
-func (r *Goreleaser) RegistryHost(ctx context.Context, registry string) (string, error) { // goreleaser (../../main.go:286:1)
-	if r.registryHost != nil {
-		return *r.registryHost, nil
-	}
-	q := r.query.Select("registryHost")
-	q = q.Arg("registry", registry)
-
-	var response string
-
-	q = q.Bind(&response)
-	return response, q.Execute(ctx)
-}
-
 // Git remote URL configured on the bootstrapped repo, used by GoReleaser
 // for changelog/version derivation and homebrew/nix repo resolution.
-func (r *Goreleaser) RemoteURL(ctx context.Context) (string, error) { // goreleaser (../../main.go:46:2)
+func (r *Goreleaser) RemoteURL(ctx context.Context) (string, error) { // goreleaser (../../main.go:45:2)
 	if r.remoteUrl != nil {
 		return *r.remoteUrl, nil
 	}
@@ -250,57 +187,8 @@ func (r *Goreleaser) RemoteURL(ctx context.Context) (string, error) { // gorelea
 	return response, q.Execute(ctx)
 }
 
-// GoreleaserSignKeylessOpts contains options for Goreleaser.SignKeyless
-type GoreleaserSignKeylessOpts struct {
-	//
-	// Registry host for cosign auth (e.g. "ghcr.io"). Required with a password.
-	//
-	RegistryHost string // goreleaser (../../cosign.go:74:2)
-	//
-	// Registry username for cosign auth.
-	//
-	RegistryUsername string // goreleaser (../../cosign.go:77:2)
-	//
-	// Registry password/token for cosign auth. When set, a Docker config is
-	// mounted for cosign's own registry requests.
-	//
-	RegistryPassword *Secret // goreleaser (../../cosign.go:81:2)
-}
-
-// SignKeyless signs each digest using cosign keyless signing (FulcioCosign's built-in GitHub Actions provider uses the OIDC request URL and token
-// to fetch fresh tokens on demand, avoiding expiry issues. When registry
-// credentials are supplied, a Docker config is mounted so cosign can push
-// signatures to a private registry (cosign makes its own HTTP requests, which
-// Dagger's registry auth does not cover).
-func (r *Goreleaser) SignKeyless(ctx context.Context, digests []string, oidcRequestUrl string, oidcRequestToken *Secret, opts ...GoreleaserSignKeylessOpts) error { // goreleaser (../../cosign.go:62:1)
-	assertNotNil("oidcRequestToken", oidcRequestToken)
-	if r.signKeyless != nil {
-		return nil
-	}
-	q := r.query.Select("signKeyless")
-	for i := len(opts) - 1; i >= 0; i-- {
-		// `registryHost` optional argument
-		if !querybuilder.IsZeroValue(opts[i].RegistryHost) {
-			q = q.Arg("registryHost", opts[i].RegistryHost)
-		}
-		// `registryUsername` optional argument
-		if !querybuilder.IsZeroValue(opts[i].RegistryUsername) {
-			q = q.Arg("registryUsername", opts[i].RegistryUsername)
-		}
-		// `registryPassword` optional argument
-		if !querybuilder.IsZeroValue(opts[i].RegistryPassword) {
-			q = q.Arg("registryPassword", opts[i].RegistryPassword)
-		}
-	}
-	q = q.Arg("digests", digests)
-	q = q.Arg("oidcRequestUrl", oidcRequestUrl)
-	q = q.Arg("oidcRequestToken", oidcRequestToken)
-
-	return q.Execute(ctx)
-}
-
 // Project source directory.
-func (r *Goreleaser) Source() *Directory { // goreleaser (../../main.go:36:2)
+func (r *Goreleaser) Source() *Directory { // goreleaser (../../main.go:35:2)
 	q := r.query.Select("source")
 
 	return new(Directory).WithGraphQLQuery(q)
@@ -310,7 +198,7 @@ func (r *Goreleaser) Source() *Directory { // goreleaser (../../main.go:36:2)
 // that its reported architecture matches the expected architecture for the
 // target platform, catching cross-compilation mismatches. Returns an error
 // when the architecture token is absent from the `file` output.
-func (r *Goreleaser) VerifyBinaryPlatform(ctx context.Context, bin *File, platform Platform) error { // goreleaser (../../main.go:197:1)
+func (r *Goreleaser) VerifyBinaryPlatform(ctx context.Context, bin *File, platform Platform) error { // goreleaser (../../main.go:196:1)
 	assertNotNil("bin", bin)
 	if r.verifyBinaryPlatform != nil {
 		return nil
@@ -323,7 +211,7 @@ func (r *Goreleaser) VerifyBinaryPlatform(ctx context.Context, bin *File, platfo
 }
 
 // GoReleaser version, used to compose the default image tag.
-func (r *Goreleaser) Version(ctx context.Context) (string, error) { // goreleaser (../../main.go:40:2)
+func (r *Goreleaser) Version(ctx context.Context) (string, error) { // goreleaser (../../main.go:39:2)
 	if r.version != nil {
 		return *r.version, nil
 	}
@@ -335,22 +223,9 @@ func (r *Goreleaser) Version(ctx context.Context) (string, error) { // gorelease
 	return response, q.Execute(ctx)
 }
 
-// VersionTags returns the image tags derived from a version tag string.
-// For example, "v1.2.3" yields ["latest", "v1.2.3", "v1", "v1.2"].
-// Pre-release versions (e.g. "v1.0.0-rc.1") yield only the exact tag.
-func (r *Goreleaser) VersionTags(ctx context.Context, tag string) ([]string, error) { // goreleaser (../../main.go:257:1)
-	q := r.query.Select("versionTags")
-	q = q.Arg("tag", tag)
-
-	var response []string
-
-	q = q.Bind(&response)
-	return response, q.Execute(ctx)
-}
-
 // WithCosign installs the cosign binary at /usr/local/bin/cosign in the given
 // container, for tools (like GoReleaser's sign step) that invoke it directly.
-func (r *Goreleaser) WithCosign(ctr *Container) *Container { // goreleaser (../../cosign.go:49:1)
+func (r *Goreleaser) WithCosign(ctr *Container) *Container { // goreleaser (../../cosign.go:29:1)
 	assertNotNil("ctr", ctr)
 	q := r.query.Select("withCosign")
 	q = q.Arg("ctr", ctr)
@@ -360,7 +235,7 @@ func (r *Goreleaser) WithCosign(ctr *Container) *Container { // goreleaser (../.
 
 // WithGoreleaser installs the goreleaser binary at /usr/local/bin/goreleaser in
 // the given container, for layering onto a caller's own build environment.
-func (r *Goreleaser) WithGoreleaser(ctr *Container) *Container { // goreleaser (../../main.go:119:1)
+func (r *Goreleaser) WithGoreleaser(ctr *Container) *Container { // goreleaser (../../main.go:118:1)
 	assertNotNil("ctr", ctr)
 	q := r.query.Select("withGoreleaser")
 	q = q.Arg("ctr", ctr)
@@ -390,40 +265,40 @@ type GoreleaserOpts struct {
 	// Workspace to read the project source from when source is unset. The
 	// Dagger CLI supplies it.
 	//
-	Ws *Workspace // goreleaser (../../main.go:54:2)
+	Ws *Workspace // goreleaser (../../main.go:53:2)
 	//
 	// Project source directory, which defaults to the workspace root. To
 	// exclude paths, the consuming project passes a filtered directory, such as
 	// through a setting in its dagger.toml.
 	//
-	Source *Directory // goreleaser (../../main.go:59:2)
+	Source *Directory // goreleaser (../../main.go:58:2)
 	//
 	// Base container to build on, typically the consumer's Go build base
 	// (e.g. the go toolchain's Base()), so GoReleaser reuses its caches and
 	// Go version. When nil, a plain golang base at goVersion is used.
 	//
-	Base *Container // goreleaser (../../main.go:64:2)
+	Base *Container // goreleaser (../../main.go:63:2)
 	//
 	// Go version for the fallback base image. Only used when base is nil.
 	//
-	GoVersion string // goreleaser (../../main.go:67:2)
+	GoVersion string // goreleaser (../../main.go:66:2)
 	//
 	// GoReleaser version. Defaults to the version pinned in this module.
 	//
-	Version string // goreleaser (../../main.go:70:2)
+	Version string // goreleaser (../../main.go:69:2)
 	//
 	// goreleaser container image. Defaults to ghcr.io/goreleaser/goreleaser at
 	// the resolved version; override to pull from a mirror or air-gapped registry.
 	//
-	Image string // goreleaser (../../main.go:74:2)
+	Image string // goreleaser (../../main.go:73:2)
 	//
 	// Git remote URL to configure as origin on the bootstrapped repo.
 	//
-	RemoteURL string // goreleaser (../../main.go:77:2)
+	RemoteURL string // goreleaser (../../main.go:76:2)
 }
 
 // New creates a [Goreleaser] module with the given project source directory.
-func (r *Query) Goreleaser(opts ...GoreleaserOpts) *Goreleaser { // goreleaser (../../main.go:50:1)
+func (r *Query) Goreleaser(opts ...GoreleaserOpts) *Goreleaser { // goreleaser (../../main.go:49:1)
 	q := r.query.Select("goreleaser")
 	for i := len(opts) - 1; i >= 0; i-- {
 		// `ws` optional argument

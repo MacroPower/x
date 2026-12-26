@@ -56,12 +56,12 @@
     // modules and the ci module, annotated with `// renovate:` comments, e.g.:
     //   golangciLintVersion = "v2.12" // renovate: datasource=github-releases depName=golangci/golangci-lint
     //   defaultTrivyImage = "aquasec/trivy:0.68.2" // renovate: datasource=docker depName=aquasec/trivy
-    // For image references, the version is the tag after the last colon.
+    // For image references, the version is the tag, and a digest can follow it.
     {
       customType: "regex",
       managerFilePatterns: ["/^(?:toolchains|ci)/.+\\.go$/"],
       matchStrings: [
-        '"(?:[^"]*:)?(?<currentValue>[^":]+)"\\s*// renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)',
+        '"(?:[^"@]*:)?(?<currentValue>[^":@]+)(?:@(?<currentDigest>sha256:[a-f0-9]+))?"\\s*// renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)',
       ],
       versioningTemplate: "{{#if (equals datasource 'docker')}}docker{{else}}semver-coerced{{/if}}",
     },
