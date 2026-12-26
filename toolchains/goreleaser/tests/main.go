@@ -72,7 +72,7 @@ func (t *Tests) CheckInvalid(ctx context.Context) error {
 
 // debianImage is a neutral base used to verify the installed cosign and syft
 // binaries are runnable outside their own images.
-const debianImage = "public.ecr.aws/docker/library/debian:13-slim"
+const debianImage = "ghcr.io/macropower/mirror/debian:13-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979" // renovate: datasource=docker depName=ghcr.io/macropower/mirror/debian
 
 // WithCosignInstalls verifies the cosign binary installed by the goreleaser
 // toolchain is runnable in another image.

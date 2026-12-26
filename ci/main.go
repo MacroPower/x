@@ -33,10 +33,11 @@ const (
 	// [Ci.LintRenovate], relative to the source root.
 	renovateConfig = ".github/renovate.json5"
 
-	// Docker Official Image, pulled from Docker's verified publisher
-	// space on ECR Public to avoid Docker Hub pull rate limits.
-	renovateImage   = "public.ecr.aws/docker/library/node:26-slim" // renovate: datasource=docker depName=public.ecr.aws/docker/library/node
-	renovateVersion = "45.54.6"                                    // renovate: datasource=npm depName=renovate
+	// Docker Official Image. The containers repository mirrors it, because the
+	// upstream registries limit the pull rate.
+	renovateImage = "ghcr.io/macropower/mirror/node:26-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e" // renovate: datasource=docker depName=ghcr.io/macropower/mirror/node
+
+	renovateVersion = "45.54.6" // renovate: datasource=npm depName=renovate
 
 	// zizmorConfig is the zizmor configuration file used by [Ci.LintActions],
 	// relative to the source root.
