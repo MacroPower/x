@@ -1,8 +1,8 @@
-// Package main implements tests for the bench toolchain module. They prove the
+// Package tests implements tests for the bench toolchain module. They prove the
 // core contract: containers handed to WithStage actually cross the module
 // boundary, get evaluated and timed, results map 1:1 in order, and a failing
 // stage is recorded rather than aborting the run.
-package main
+package tests
 
 import (
 	"context"
@@ -10,7 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"dagger/tests/internal/dagger"
+	"dagger.io/dagger/core"
+
+	"dagger/tests/internal/dagger/clients/bench"
 )
 
 // Tests exercises the bench toolchain.
@@ -36,18 +38,18 @@ func (t *Tests) All(ctx context.Context) error {
 	return nil
 }
 
-func base() *dagger.Container {
-	return dag.Container().From("public.ecr.aws/docker/library/alpine:3.20")
+func base() *core.Container {
+	return core.NewContainer().From("public.ecr.aws/docker/library/alpine:3.20")
 }
 
 // bust forces re-execution so timings reflect real work, not cache hits.
-func bust(ctr *dagger.Container) *dagger.Container {
+func bust(ctr *core.Container) *core.Container {
 	return ctr.WithEnvVariable("BENCH_TEST_BUST", fmt.Sprintf("%d", time.Now().UnixNano()))
 }
 
 // ResultsAndOrder verifies stages map to results 1:1, in order, with Ok set.
 func (t *Tests) ResultsAndOrder(ctx context.Context) error {
-	results, err := dag.Bench().
+	results, err := bench.New().
 		WithStage("first", bust(base()).WithExec([]string{"true"})).
 		WithStage("second", bust(base()).WithExec([]string{"true"})).
 		Run(ctx)
@@ -80,7 +82,7 @@ func (t *Tests) ResultsAndOrder(ctx context.Context) error {
 // FailureCaptured verifies a failing stage is recorded (Ok=false, Error set)
 // rather than aborting the run, and that a later stage still runs.
 func (t *Tests) FailureCaptured(ctx context.Context) error {
-	results, err := dag.Bench().
+	results, err := bench.New().
 		WithStage("bad", bust(base()).WithExec([]string{"sh", "-c", "exit 3"})).
 		WithStage("good", bust(base()).WithExec([]string{"true"})).
 		Run(ctx)
@@ -116,7 +118,7 @@ func (t *Tests) FailureCaptured(ctx context.Context) error {
 
 // SummaryTable verifies the formatted table includes stage names and a total.
 func (t *Tests) SummaryTable(ctx context.Context) error {
-	out, err := dag.Bench().
+	out, err := bench.New().
 		WithStage("alpha", bust(base()).WithExec([]string{"true"})).
 		Summary(ctx)
 	if err != nil {
@@ -133,7 +135,7 @@ func (t *Tests) SummaryTable(ctx context.Context) error {
 // Timing verifies a sleeping stage is timed as real wall-clock time, confirming
 // the container actually executes across the module boundary.
 func (t *Tests) Timing(ctx context.Context) error {
-	results, err := dag.Bench().
+	results, err := bench.New().
 		WithStage("sleep", bust(base()).WithExec([]string{"sleep", "2"})).
 		Run(ctx)
 	if err != nil {
@@ -154,11 +156,11 @@ func (t *Tests) Timing(ctx context.Context) error {
 // sleeping stages both execute and are timed, and the parallel summary reports
 // the wall-clock and sum rows.
 func (t *Tests) ParallelWallClock(ctx context.Context) error {
-	b := dag.Bench().
+	b := bench.New().
 		WithStage("sleep-a", bust(base()).WithExec([]string{"sleep", "2"})).
 		WithStage("sleep-b", bust(base()).WithExec([]string{"sleep", "2"}))
 
-	results, err := b.Run(ctx, dagger.BenchRunOpts{Parallel: true})
+	results, err := b.Run(ctx, bench.BenchRunOpts{Parallel: true})
 	if err != nil {
 		return err
 	}
@@ -182,7 +184,7 @@ func (t *Tests) ParallelWallClock(ctx context.Context) error {
 		}
 	}
 
-	out, err := b.Summary(ctx, dagger.BenchSummaryOpts{Parallel: true})
+	out, err := b.Summary(ctx, bench.BenchSummaryOpts{Parallel: true})
 	if err != nil {
 		return err
 	}

@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "files": {
+    "bench.gen.go": "3be770586d160be7588967b9fd9e494c0c754ad1956991e928e04bb758526626",
+    "dagger.gen.go": "02c1808cca0212adc9393726f72f6f99d6c8d43425338611336b82cb2337124b"
+  }
+}

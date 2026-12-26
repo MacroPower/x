@@ -1,8 +1,8 @@
-// Package main implements fixture-based tests for the goreleaser toolchain
+// Package tests implements fixture-based tests for the goreleaser toolchain
 // module. The pure tag/digest helpers have fast unit tests in the module's
 // release subpackage; these exercise the engine-backed Check against a
 // synthetic fixture.
-package main
+package tests
 
 import (
 	"context"
@@ -10,15 +10,17 @@ import (
 	"fmt"
 	"slices"
 
-	"dagger/tests/internal/dagger"
+	"dagger.io/dagger/core"
+
+	"dagger/tests/internal/dagger/clients/goreleaser"
 )
 
 // Tests exercises the goreleaser toolchain.
 type Tests struct{}
 
 // fixture returns the synthetic project with a valid .goreleaser.yaml.
-func (t *Tests) fixture() *dagger.Directory {
-	return dag.CurrentModule().Source().Directory("testdata/fixture")
+func (t *Tests) fixture() *core.Directory {
+	return core.NewCurrentModule().Source().Directory("testdata/fixture")
 }
 
 // All runs every test in sequence and reports the first failure.
@@ -48,7 +50,7 @@ const fixtureRemote = "https://github.com/example/fixture.git"
 
 // CheckValid verifies a valid .goreleaser.yaml passes `goreleaser check`.
 func (t *Tests) CheckValid(ctx context.Context) error {
-	return checkError(ctx, dag.Goreleaser(dagger.GoreleaserOpts{
+	return checkError(ctx, goreleaser.New(goreleaser.GoreleaserOpts{
 		Source:    t.fixture(),
 		RemoteURL: fixtureRemote,
 	}).Check())
@@ -57,8 +59,8 @@ func (t *Tests) CheckValid(ctx context.Context) error {
 // CheckInvalid verifies a malformed .goreleaser.yaml fails the check. The
 // remote is configured so the only reason for failure is the bad config.
 func (t *Tests) CheckInvalid(ctx context.Context) error {
-	bad := dag.Directory().WithNewFile(".goreleaser.yaml", "version: 2\nbuilds: not-a-list\n")
-	passed, err := dag.Goreleaser(dagger.GoreleaserOpts{
+	bad := core.NewDirectory().WithNewFile(".goreleaser.yaml", "version: 2\nbuilds: not-a-list\n")
+	passed, err := goreleaser.New(goreleaser.GoreleaserOpts{
 		Source:    bad,
 		RemoteURL: fixtureRemote,
 	}).Check().Pass(ctx)
@@ -73,7 +75,7 @@ func (t *Tests) CheckInvalid(ctx context.Context) error {
 
 // VersionTags exercises the pure tag helper through the module API.
 func (t *Tests) VersionTags(ctx context.Context) error {
-	got, err := dag.Goreleaser(dagger.GoreleaserOpts{Source: t.fixture()}).VersionTags(ctx, "v1.2.3")
+	got, err := goreleaser.New(goreleaser.GoreleaserOpts{Source: t.fixture()}).VersionTags(ctx, "v1.2.3")
 	if err != nil {
 		return err
 	}
@@ -91,8 +93,8 @@ const debianImage = "public.ecr.aws/docker/library/debian:13-slim"
 // WithCosignInstalls verifies the cosign binary installed by the goreleaser
 // toolchain is runnable in another image.
 func (t *Tests) WithCosignInstalls(ctx context.Context) error {
-	_, err := dag.Goreleaser(dagger.GoreleaserOpts{Source: t.fixture()}).
-		WithCosign(dag.Container().From(debianImage)).
+	_, err := goreleaser.New(goreleaser.GoreleaserOpts{Source: t.fixture()}).
+		WithCosign(core.NewContainer().From(debianImage)).
 		WithExec([]string{"cosign", "version"}).
 		Sync(ctx)
 	return err
@@ -101,8 +103,8 @@ func (t *Tests) WithCosignInstalls(ctx context.Context) error {
 // WithSyftInstalls verifies the syft binary installed by the goreleaser
 // toolchain is runnable in another image.
 func (t *Tests) WithSyftInstalls(ctx context.Context) error {
-	_, err := dag.Goreleaser(dagger.GoreleaserOpts{Source: t.fixture()}).
-		WithSyft(dag.Container().From(debianImage)).
+	_, err := goreleaser.New(goreleaser.GoreleaserOpts{Source: t.fixture()}).
+		WithSyft(core.NewContainer().From(debianImage)).
 		WithExec([]string{"syft", "version"}).
 		Sync(ctx)
 	return err
@@ -112,8 +114,8 @@ func (t *Tests) WithSyftInstalls(ctx context.Context) error {
 // digests to sign (so a release with nothing to sign does not invoke cosign or
 // require credentials), confirming the function is wired and callable.
 func (t *Tests) SignKeylessNoOp(ctx context.Context) error {
-	secret := dag.SetSecret("goreleaser-test-oidc", "unused")
-	if err := dag.Goreleaser(dagger.GoreleaserOpts{Source: t.fixture()}).
+	secret := core.SetSecret("goreleaser-test-oidc", "unused")
+	if err := goreleaser.New(goreleaser.GoreleaserOpts{Source: t.fixture()}).
 		SignKeyless(ctx, []string{}, "", secret); err != nil {
 		return fmt.Errorf("SignKeyless([]) = %w, want nil", err)
 	}
@@ -122,7 +124,7 @@ func (t *Tests) SignKeylessNoOp(ctx context.Context) error {
 
 // checkError runs a check of another module and returns the failure of the
 // check as an error. It returns nil when the check passes.
-func checkError(ctx context.Context, check *dagger.Check) error {
+func checkError(ctx context.Context, check *core.Check) error {
 	failure, err := check.Error(ctx)
 	if err != nil {
 		return fmt.Errorf("run check: %w", err)

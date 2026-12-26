@@ -113,11 +113,12 @@ callers; `task release:check` validates every package and
 - It has no `tests/` submodule, so `task dagger:test` (which discovers suites
   under `toolchains/*/tests`) does not cover it.
 
-The `engineVersion` in `dagger-module.toml` is pinned in lockstep with every
-other module's and with the CLI version in `.github/workflows`. Bump them
-together via `task dagger:update VERSION=<tag>`.
+The Go SDK pinned in `dagger.lock` sets the Dagger API version that the module
+targets. Bump the SDK together with the CLI version in `.github/workflows` and
+`devbox.json` through `task dagger:update VERSION=<tag>`.
 
-The generated bindings (`dagger.gen.go` and `internal/dagger/`) are committed,
-because Dagger loads the module from them. After you change a function
-signature here or in a dependency, run `dagger generate -y` and commit the
-result.
+Dagger loads the module from its committed generated code, which
+`.gitattributes` lists. The code calls the Dagger API through
+`dagger.io/dagger/core` and each dependency through its package in
+`internal/dagger/clients/`. After you change a function signature here or in a
+dependency, run `dagger generate -y` and commit the result.

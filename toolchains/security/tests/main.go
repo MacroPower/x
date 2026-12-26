@@ -1,17 +1,19 @@
-// Package main implements fixture-based tests for the security toolchain
+// Package tests implements fixture-based tests for the security toolchain
 // module.
 //
 // Gate scans run against a synthetic, dependency-free fixture (see
 // testdata/fixture) for the pass case and against a known end-of-life image
 // for the fail case. SARIF scans assert structurally valid Trivy output.
-package main
+package tests
 
 import (
 	"context"
 	"encoding/json"
 	"fmt"
 
-	"dagger/tests/internal/dagger"
+	"dagger.io/dagger/core"
+
+	"dagger/tests/internal/dagger/clients/security"
 )
 
 // Tests exercises the security toolchain.
@@ -19,13 +21,13 @@ type Tests struct{}
 
 // cleanSource returns the dependency-free fixture used for the passing gate
 // scan.
-func (t *Tests) cleanSource() *dagger.Directory {
-	return dag.CurrentModule().Source().Directory("testdata/fixture")
+func (t *Tests) cleanSource() *core.Directory {
+	return core.NewCurrentModule().Source().Directory("testdata/fixture")
 }
 
 // subject constructs the security module under test with the clean fixture.
-func (t *Tests) subject() *dagger.Security {
-	return dag.Security(dagger.SecurityOpts{Source: t.cleanSource()})
+func (t *Tests) subject() *security.Security {
+	return security.New(security.SecurityOpts{Source: t.cleanSource()})
 }
 
 // All runs every test in sequence and reports the first failure.
@@ -56,7 +58,7 @@ func (t *Tests) ScanSourceClean(ctx context.Context) error {
 // ScanImageGate verifies the gating image scan fails (returns an error) on a
 // known end-of-life image, proving --exit-code=1 is honored.
 func (t *Tests) ScanImageGate(ctx context.Context) error {
-	target := dag.Container().From("public.ecr.aws/docker/library/alpine:3.10")
+	target := core.NewContainer().From("public.ecr.aws/docker/library/alpine:3.10")
 	if err := t.subject().ScanImage(ctx, target); err == nil {
 		return fmt.Errorf("expected ScanImage gate to fail on a vulnerable image")
 	}
@@ -76,7 +78,7 @@ func (t *Tests) ScanSourceSarif(ctx context.Context) error {
 // ScanImageSarif verifies the SARIF image scan produces structurally valid
 // Trivy output without failing on findings (it omits --exit-code=1).
 func (t *Tests) ScanImageSarif(ctx context.Context) error {
-	target := dag.Container().From("public.ecr.aws/docker/library/alpine:3.10")
+	target := core.NewContainer().From("public.ecr.aws/docker/library/alpine:3.10")
 	contents, err := t.subject().ScanImageSarif(target).Contents(ctx)
 	if err != nil {
 		return err

@@ -1,10 +1,10 @@
 // Zizmor lints GitHub Actions workflows for security issues using zizmor.
-package main
+package zizmor
 
 import (
 	"context"
 
-	"dagger/zizmor/internal/dagger"
+	"dagger.io/dagger/core"
 )
 
 const (
@@ -17,7 +17,7 @@ const (
 // Create instances with [New].
 type Zizmor struct {
 	// Project source directory.
-	Source *dagger.Directory
+	Source *core.Directory
 	// zizmor container image reference.
 	Image string
 	// Path to the zizmor config file, relative to the source root. When empty,
@@ -34,7 +34,7 @@ func New(
 	// Project source directory. To exclude paths, the consuming project passes
 	// a filtered directory, such as through a setting in its dagger.toml.
 	// +defaultPath="/"
-	source *dagger.Directory,
+	source *core.Directory,
 	// zizmor container image.
 	// +optional
 	image string,
@@ -63,8 +63,8 @@ func New(
 // LintBase returns the zizmor container with the project source mounted at
 // /src. It is exposed so consumers can wrap it (e.g. with a cache-bust) for
 // benchmarks without pulling in another toolchain dependency.
-func (m *Zizmor) LintBase() *dagger.Container {
-	return dag.Container().
+func (m *Zizmor) LintBase() *core.Container {
+	return core.NewContainer().
 		From(m.Image).
 		WithMountedDirectory("/src", m.Source).
 		WithWorkdir("/src")

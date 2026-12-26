@@ -7,7 +7,7 @@
 // specific package. The release functions in release.go consume these specs;
 // [Ci.Packages] and [Ci.ImagePackages] expose the discovered set as JSON so the
 // GitHub Actions workflows can build their matrices without per-package edits.
-package main
+package ci
 
 import (
 	"context"
@@ -17,7 +17,7 @@ import (
 	"regexp"
 	"sort"
 
-	"dagger/ci/internal/dagger"
+	"dagger.io/dagger/core"
 
 	"gopkg.in/yaml.v3"
 )
@@ -160,7 +160,7 @@ func (m *Ci) loadPackage(ctx context.Context, name string) (*pkg, error) {
 // Packages lists every releasable package, as a JSON array of names, for the
 // GitHub Actions build matrix. The package set is the manifests discovered at
 // the source root, so a new package is picked up with no workflow edits.
-func (m *Ci) Packages(ctx context.Context) (*dagger.File, error) {
+func (m *Ci) Packages(ctx context.Context) (*core.File, error) {
 	pkgs, err := m.discoverPackages(ctx)
 	if err != nil {
 		return nil, err
@@ -178,7 +178,7 @@ func (m *Ci) Packages(ctx context.Context) (*dagger.File, error) {
 // (those whose manifest declares an image block), as a JSON array of names, for
 // the GitHub Actions image-scan matrix. The array is empty when no package
 // builds an image, which leaves the matrix empty and the scan job skipped.
-func (m *Ci) ImagePackages(ctx context.Context) (*dagger.File, error) {
+func (m *Ci) ImagePackages(ctx context.Context) (*core.File, error) {
 	pkgs, err := m.discoverPackages(ctx)
 	if err != nil {
 		return nil, err
@@ -196,11 +196,11 @@ func (m *Ci) ImagePackages(ctx context.Context) (*dagger.File, error) {
 
 // jsonArrayFile renders names as a compact JSON array file, consumable by
 // `export --path` and GitHub Actions `fromJSON` for a dynamic matrix.
-func jsonArrayFile(name string, names []string) (*dagger.File, error) {
+func jsonArrayFile(name string, names []string) (*core.File, error) {
 	data, err := json.Marshal(names)
 	if err != nil {
 		return nil, fmt.Errorf("marshal %s: %w", name, err)
 	}
 
-	return dag.Directory().WithNewFile(name, string(data)).File(name), nil
+	return core.NewDirectory().WithNewFile(name, string(data)).File(name), nil
 }

@@ -78,11 +78,17 @@ repo root to run every published toolchain's suite — it discovers them from th
 
 ## Conventions
 
-- **engineVersion** is pinned across every `dagger-module.toml` here. A
-  consumer must run a Dagger CLI and engine at that version or later.
-- **Generated bindings are committed.** Dagger loads a module from its
-  `dagger.gen.go` and `internal/dagger/`. After you change a function
-  signature, run `dagger generate -y` from the repo root and commit the result.
+- **API version**: the Go SDK pinned in `dagger.lock` sets the Dagger version
+  that every module targets, and generation writes it to
+  `internal/dagger/entrypoint/dang.toml`. A consumer must run a Dagger CLI and
+  engine at that version or later.
+- **Generated code is committed.** Dagger loads a module from the files that its
+  `.gitattributes` marks as generated. After you change a function signature,
+  run `dagger generate -y` from the repo root and commit the result.
+- **Dagger API**: import the core types and constructors from
+  `dagger.io/dagger/core`, and import each dependency from
+  `internal/dagger/clients/<name>`. The modules do not have a global `dag`
+  client.
 - **Default source** is `+defaultPath="/"`. A consumer that installs a module
   in its `dagger.toml` must set `legacy-default-path = true` on the entry, or
   set `source` explicitly. Otherwise `/` names the root of this repository.

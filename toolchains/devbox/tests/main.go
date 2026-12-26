@@ -1,21 +1,23 @@
-// Package main implements fixture-based tests for the devbox toolchain module:
+// Package tests implements fixture-based tests for the devbox toolchain module:
 // arbitrary commands must execute inside the environment, and a package
 // declared in the synthetic project's devbox.json must be realised onto PATH.
-package main
+package tests
 
 import (
 	"context"
 	"fmt"
 	"strings"
 
-	"dagger/tests/internal/dagger"
+	"dagger.io/dagger/core"
+
+	"dagger/tests/internal/dagger/clients/devbox"
 )
 
 // Tests exercises the devbox toolchain.
 type Tests struct{}
 
-func (t *Tests) fixture() *dagger.Directory {
-	return dag.CurrentModule().Source().Directory("testdata/fixture")
+func (t *Tests) fixture() *core.Directory {
+	return core.NewCurrentModule().Source().Directory("testdata/fixture")
 }
 
 // All runs every test in sequence and reports the first failure.
@@ -40,7 +42,7 @@ func (t *Tests) All(ctx context.Context) error {
 // RunExecutesCommand verifies an arbitrary command runs inside the environment
 // and its stdout is returned to the caller.
 func (t *Tests) RunExecutesCommand(ctx context.Context) error {
-	out, err := dag.Devbox(dagger.DevboxOpts{Source: t.fixture()}).
+	out, err := devbox.New(devbox.DevboxOpts{Source: t.fixture()}).
 		Run(ctx, []string{"sh", "-c", "echo devbox-ok"})
 	if err != nil {
 		return err
@@ -54,7 +56,7 @@ func (t *Tests) RunExecutesCommand(ctx context.Context) error {
 // RunUsesInstalledPackage verifies a package declared in the fixture's
 // devbox.json is installed into the environment and runnable on PATH.
 func (t *Tests) RunUsesInstalledPackage(ctx context.Context) error {
-	out, err := dag.Devbox(dagger.DevboxOpts{Source: t.fixture()}).
+	out, err := devbox.New(devbox.DevboxOpts{Source: t.fixture()}).
 		Run(ctx, []string{"jq", "--version"})
 	if err != nil {
 		return err
@@ -68,7 +70,7 @@ func (t *Tests) RunUsesInstalledPackage(ctx context.Context) error {
 // RunPropagatesFailure verifies a command that exits non-zero surfaces an error
 // to the caller, so a failed CI step is reported rather than silently swallowed.
 func (t *Tests) RunPropagatesFailure(ctx context.Context) error {
-	_, err := dag.Devbox(dagger.DevboxOpts{Source: t.fixture()}).
+	_, err := devbox.New(devbox.DevboxOpts{Source: t.fixture()}).
 		Run(ctx, []string{"sh", "-c", "exit 3"})
 	if err == nil {
 		return fmt.Errorf("expected Run to propagate the non-zero exit code")
@@ -80,7 +82,7 @@ func (t *Tests) RunPropagatesFailure(ctx context.Context) error {
 // install manifest, by reading a file that is not part of the install include
 // set (so the test fails if Run mistakenly used the manifest-only Install).
 func (t *Tests) RunSeesFullSource(ctx context.Context) error {
-	out, err := dag.Devbox(dagger.DevboxOpts{Source: t.fixture()}).
+	out, err := devbox.New(devbox.DevboxOpts{Source: t.fixture()}).
 		Run(ctx, []string{"cat", "data.txt"})
 	if err != nil {
 		return err

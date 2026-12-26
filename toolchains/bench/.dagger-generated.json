@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "files": {
+    "cmd/bench-dispatch/main.go": "770e2948a03912e8c156f5fdf985f20f5692c1c670dc866c472cee4b949021ff",
+    "dagger.gen.go": "49dfdfc3bc00807cb4582f12fcbca18f6bdc4e38d4b7a9aa7d90bf9cfff8a547",
+    "internal/dagger/dagger.gen.go": "bf9dba7ae430dd6080c4a9542e9544aac5571b57aab110fe181d4154dfc24a7f",
+    "internal/dagger/entrypoint/main.dang": "ccb5a2f292377482d0b2b51c425616e58bda3d4b46ad95edb3cf30b580c36e49"
+  }
+}

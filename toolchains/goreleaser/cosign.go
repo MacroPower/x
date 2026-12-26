@@ -5,14 +5,14 @@
 // Rekor, via an OIDC token). Digests are signed concurrently; callers
 // deduplicate digests before signing, since multiple tags often share one
 // manifest.
-package main
+package goreleaser
 
 import (
 	"context"
 	"errors"
 	"fmt"
 
-	"dagger/goreleaser/internal/dagger"
+	"dagger.io/dagger/core"
 
 	"golang.org/x/sync/errgroup"
 )
@@ -40,16 +40,16 @@ var ErrRegistryHostRequired = errors.New("registry host is required when a regis
 // cosignBinary returns the cosign executable, extracted from the official image
 // so it can be layered onto a release container (where GoReleaser drives its
 // own blob signing).
-func (m *Goreleaser) cosignBinary() *dagger.File {
-	return dag.Container().From(cosignImage).File(cosignBinPath)
+func (m *Goreleaser) cosignBinary() *core.File {
+	return core.NewContainer().From(cosignImage).File(cosignBinPath)
 }
 
 // WithCosign installs the cosign binary at /usr/local/bin/cosign in the given
 // container, for tools (like GoReleaser's sign step) that invoke it directly.
 func (m *Goreleaser) WithCosign(
 	// Container to install cosign into.
-	ctr *dagger.Container,
-) *dagger.Container {
+	ctr *core.Container,
+) *core.Container {
 	return ctr.WithFile("/usr/local/bin/cosign", m.cosignBinary())
 }
 
@@ -68,7 +68,7 @@ func (m *Goreleaser) SignKeyless(
 	oidcRequestURL string,
 	// Bearer token for the OIDC request (GitHub Actions:
 	// ACTIONS_ID_TOKEN_REQUEST_TOKEN).
-	oidcRequestToken *dagger.Secret,
+	oidcRequestToken *core.Secret,
 	// Registry host for cosign auth (e.g. "ghcr.io"). Required with a password.
 	// +optional
 	registryHost string,
@@ -78,7 +78,7 @@ func (m *Goreleaser) SignKeyless(
 	// Registry password/token for cosign auth. When set, a Docker config is
 	// mounted for cosign's own registry requests.
 	// +optional
-	registryPassword *dagger.Secret,
+	registryPassword *core.Secret,
 ) error {
 	if len(digests) == 0 {
 		return nil
@@ -96,8 +96,8 @@ func (m *Goreleaser) SignKeyless(
 
 // cosignBase returns the cosign container, optionally mounting a Docker config
 // so cosign can authenticate its own HTTP requests to a private registry.
-func (m *Goreleaser) cosignBase(registryHost, registryUsername string, registryPassword *dagger.Secret) *dagger.Container {
-	ctr := dag.Container().From(cosignImage)
+func (m *Goreleaser) cosignBase(registryHost, registryUsername string, registryPassword *core.Secret) *core.Container {
+	ctr := core.NewContainer().From(cosignImage)
 	if registryPassword != nil {
 		cfg := dockerConfigFile(registryHost, registryUsername, registryPassword)
 		ctr = ctr.
@@ -112,7 +112,7 @@ func (m *Goreleaser) cosignBase(registryHost, registryUsername string, registryP
 func (m *Goreleaser) signAll(
 	ctx context.Context,
 	digests []string,
-	ctr *dagger.Container,
+	ctr *core.Container,
 	args func(digest string) []string,
 ) error {
 	g, gCtx := errgroup.WithContext(ctx)
@@ -131,9 +131,9 @@ func (m *Goreleaser) signAll(
 
 // dockerConfigFile generates a Docker config.json containing registry
 // credentials, built in a helper container so the password stays a
-// [dagger.Secret] throughout.
-func dockerConfigFile(host, username string, password *dagger.Secret) *dagger.File {
-	return dag.Container().
+// [core.Secret] throughout.
+func dockerConfigFile(host, username string, password *core.Secret) *core.File {
+	return core.NewContainer().
 		From(debianImage).
 		WithEnvVariable("REG_HOST", host).
 		WithEnvVariable("REG_USER", username).

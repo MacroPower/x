@@ -1,11 +1,11 @@
 // Security scans source dependencies and container images for known
 // vulnerabilities using Trivy.
-package main
+package security
 
 import (
 	"context"
 
-	"dagger/security/internal/dagger"
+	"dagger.io/dagger/core"
 )
 
 const (
@@ -38,7 +38,7 @@ const (
 // vulnerabilities using Trivy. Create instances with [New].
 type Security struct {
 	// Source directory to scan for dependency vulnerabilities.
-	Source *dagger.Directory
+	Source *core.Directory
 	// Trivy container image reference.
 	Image string
 	// Comma-separated Trivy severity filter applied to all scans.
@@ -60,7 +60,7 @@ func New(
 	// Project source directory. To exclude paths, the consuming project passes
 	// a filtered directory, such as through a setting in its dagger.toml.
 	// +defaultPath="/"
-	source *dagger.Directory,
+	source *core.Directory,
 	// Trivy container image.
 	// +optional
 	image string,
@@ -113,14 +113,14 @@ func New(
 
 // trivyBase returns a Trivy container with a locked cache volume
 // at /root/.cache for reproducible scans.
-func (m *Security) trivyBase() *dagger.Container {
-	return dag.Container().
+func (m *Security) trivyBase() *core.Container {
+	return core.NewContainer().
 		From(m.Image).
 		WithMountedCache(
 			"/root/.cache",
-			dag.CacheVolume(m.CacheNamespace),
-			dagger.ContainerWithMountedCacheOpts{
-				Sharing: dagger.CacheSharingModeLocked,
+			core.NewCacheVolume(m.CacheNamespace),
+			core.ContainerWithMountedCacheOpts{
+				Sharing: core.CacheSharingModeLocked,
 			},
 		).
 		WithWorkdir("/root")
@@ -151,7 +151,7 @@ func (m *Security) ScanSource(ctx context.Context) error {
 func (m *Security) ScanImage(
 	ctx context.Context,
 	// Container to scan.
-	target *dagger.Container,
+	target *core.Container,
 ) error {
 	_, err := m.trivyBase().
 		WithMountedFile("target.tar", target.AsTarball()).
@@ -176,7 +176,7 @@ func (m *Security) ScanImage(
 // SARIF output is intended to capture results as structured data for
 // consumption by GitHub Code Scanning; failing the pipeline here would
 // prevent the SARIF file from being produced and uploaded.
-func (m *Security) ScanSourceSarif() *dagger.File {
+func (m *Security) ScanSourceSarif() *core.File {
 	return m.trivyBase().
 		WithMountedDirectory(".", m.Source).
 		WithExec([]string{
@@ -203,8 +203,8 @@ func (m *Security) ScanSourceSarif() *dagger.File {
 // prevent the SARIF file from being produced and uploaded.
 func (m *Security) ScanImageSarif(
 	// Container to scan.
-	target *dagger.Container,
-) *dagger.File {
+	target *core.Container,
+) *core.File {
 	return m.trivyBase().
 		WithMountedFile("target.tar", target.AsTarball()).
 		WithExec([]string{
