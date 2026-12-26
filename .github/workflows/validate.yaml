@@ -108,6 +108,7 @@ jobs:
           - bench
           - devbox
           - goreleaser
+          - image
           - security
           - zizmor
     steps:

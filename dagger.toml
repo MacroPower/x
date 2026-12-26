@@ -23,6 +23,9 @@ is-module = true
 [sdks.go.scopes."toolchains/goreleaser"]
 is-module = true
 
+[sdks.go.scopes."toolchains/image"]
+is-module = true
+
 [sdks.go.scopes."toolchains/security"]
 is-module = true
 
@@ -34,6 +37,10 @@ is-module = true
 
 [sdks.go.scopes."toolchains/goreleaser/tests"]
 clients = ["./toolchains/goreleaser"]
+is-module = true
+
+[sdks.go.scopes."toolchains/image/tests"]
+clients = ["./toolchains/image"]
 is-module = true
 
 [sdks.go.scopes."toolchains/bench/tests"]

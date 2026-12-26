@@ -40,6 +40,21 @@ referenced remotely as `github.com/MacroPower/x/toolchains/<module>@<ref>`.
   `base` arg so it reuses those caches. The full release pipeline (publish/sign/
   runtime images) stays in each project's `*-ci` module, which composes these
   primitives. `release-base` + `snapshot` are the planned Tier B follow-up.
+- **`image`**: Publishes container images. `publish` pushes a multi-platform
+  image under each tag and returns one reference for each tag. It signs the
+  image with cosign keyless signing (Fulcio and Rekor) when the caller passes an
+  OIDC token. It pushes and signs the first tag before it moves the others, so
+  callers pass the exact version first. `version-tags` returns the tags in that
+  order. `is-current` compares the source directory of an image with the
+  `definition` that `publish` recorded in a label, so a pipeline can skip an
+  unchanged image. `with-metadata` sets the OCI labels and annotations.
+  `format-digest-checksums` returns the input of
+  `actions/attest-build-provenance`. The logic of the tag and digest helpers is
+  in the `release` subpackage, which has plain `go test` unit tests. The `tests/`
+  submodule publishes to a local registry service. It does not cover a
+  successful signature, because signing needs an OIDC token of GitHub Actions.
+  `image` and `goreleaser` each pin cosign, because `image` runs the cosign
+  image and `goreleaser` installs the binary. Update both pins together.
 - **`bench`** — Pipeline benchmark harness. A stage is a `*dagger.Container`
   rather than a closure, which is what lets the harness be shared at all
   (containers cross module boundaries, closures do not): `with-stage`
