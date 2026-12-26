@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "files": {
+    "cmd/zizmor-dispatch/main.go": "04235211060b626c324e92838bf022b32adcfc05ea69a604a5fe6b42231ae336",
+    "dagger.gen.go": "8982bbd202cff28c61e18526c5db3f772d7e6badb2f3b31e11e549db6208e1be",
+    "internal/dagger/dagger.gen.go": "90271fb0fc8d74a3588fa34964d4dfa1c5ba75b05956d72dca2b230166a7c089",
+    "internal/dagger/entrypoint/main.dang": "7dd48bc7f564da0b5ed3f5d5eb6519783c432b9c4752badf07c93d73bf142a71"
+  }
+}

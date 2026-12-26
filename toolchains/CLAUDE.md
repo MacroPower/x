@@ -72,20 +72,26 @@ Each module is self-contained: its own `go.mod`/`go.sum` and no relative
 submodules that run against synthetic fixtures rather than any real project
 layout. Most modules read them from a `tests/testdata/fixture` directory, and
 `bench` constructs its fixtures inline. Run a single module's suite with
-`dagger call -m tests all` from its directory, or `task dagger:test` from the
+`dagger api call -m tests all` from its directory, or `task dagger:test` from the
 repo root to run every published toolchain's suite — it discovers them from the
 `tests/` submodules.
 
 ## Conventions
 
-- **engineVersion** is pinned across every `dagger-module.toml` here. A
-  consumer must run a Dagger CLI and engine at that version or later.
-- **Generated bindings are committed.** Dagger loads a module from its
-  `dagger.gen.go` and `internal/dagger/`. After you change a function
-  signature, run `dagger generate -y` from the repo root and commit the result.
-- **Default source** is `+defaultPath="/"`. A consumer that installs a module
-  in its `dagger.toml` must set `legacy-default-path = true` on the entry, or
-  set `source` explicitly. Otherwise `/` names the root of this repository.
+- **API version**: the Go SDK pinned in `dagger.lock` sets the Dagger version
+  that every module targets, and generation writes it to
+  `internal/dagger/entrypoint/dang.toml`. A consumer must run a Dagger CLI and
+  engine at that version or later.
+- **Generated code is committed.** Dagger loads a module from the files that its
+  `.gitattributes` marks as generated. After you change a function signature,
+  run `dagger generate -y` from the repo root and commit the result.
+- **Dagger API**: import the core types and constructors from
+  `dagger.io/dagger/core`, and import each dependency from
+  `internal/dagger/clients/<name>`. The modules do not have a global `dag`
+  client.
+- **Default source** is the root of the caller's workspace, which the
+  constructor reads from its optional `ws` argument. Dagger fills `ws` for a
+  call from the CLI and for a call from another module.
 - **Ignore patterns belong to the consumer**, not in module `+ignore`
   annotations. `dagger.toml` cannot filter a default path, so a consumer that
   excludes paths sets `source` to a directory that one of its own modules

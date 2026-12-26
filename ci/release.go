@@ -13,7 +13,7 @@
 // [Ci.Release] then creates the GitHub release against the real prefixed tag
 // with the gh CLI and publishes the multi-arch image (when the package declares
 // one) natively via Dagger.
-package main
+package ci
 
 import (
 	"context"
@@ -21,7 +21,9 @@ import (
 	"strings"
 	"time"
 
-	"dagger/ci/internal/dagger"
+	"dagger.io/dagger/core"
+
+	"dagger/ci/internal/dagger/clients/goreleaser"
 
 	"golang.org/x/sync/errgroup"
 )
@@ -61,7 +63,7 @@ const (
 //
 // GOWORK is disabled so the build resolves the versions pinned in the package's
 // go.mod rather than the go.work overlay, keeping releases reproducible.
-func (m *Ci) releaserBase(_ context.Context) *dagger.Container {
+func (m *Ci) releaserBase(_ context.Context) *core.Container {
 	ctr := m.Goreleaser.GoreleaserBase()
 	ctr = m.Goreleaser.WithCosign(ctr)
 	ctr = m.Goreleaser.WithSyft(ctr)
@@ -72,7 +74,7 @@ func (m *Ci) releaserBase(_ context.Context) *dagger.Container {
 		WithEnvVariable("HOSTNAME", "dagger").
 		WithMountedDirectory("/src", m.Source).
 		WithWorkdir("/src")
-	return m.Goreleaser.EnsureGitRepo(ctr, dagger.GoreleaserEnsureGitRepoOpts{
+	return m.Goreleaser.EnsureGitRepo(ctr, goreleaser.GoreleaserEnsureGitRepoOpts{
 		RemoteURL: repoRemoteURL,
 	})
 }
@@ -111,7 +113,7 @@ func (m *Ci) Build(
 	ctx context.Context,
 	// Package to build (a directory with a release.yaml manifest, e.g. "ansivideo").
 	pkg string,
-) (*dagger.Directory, error) {
+) (*core.Directory, error) {
 	p, err := m.loadPackage(ctx, pkg)
 	if err != nil {
 		return nil, err
@@ -139,7 +141,7 @@ func (m *Ci) SecurityImageSarif(
 	ctx context.Context,
 	// Package whose image to scan (must declare an image block, e.g. "ansivideo").
 	pkg string,
-) (*dagger.File, error) {
+) (*core.File, error) {
 	p, err := m.loadPackage(ctx, pkg)
 	if err != nil {
 		return nil, err
@@ -188,11 +190,11 @@ func (m *Ci) SecurityImageSarif(
 func (m *Ci) Release(
 	ctx context.Context,
 	// GitHub token for creating the release and pushing the image.
-	githubToken *dagger.Secret,
+	githubToken *core.Secret,
 	// Registry username for container image authentication.
 	registryUsername string,
 	// Registry password or token for container image authentication.
-	registryPassword *dagger.Secret,
+	registryPassword *core.Secret,
 	// Full git tag to release (e.g. "ansivideo/v1.2.3").
 	tag string,
 	// OIDC token request URL for keyless Sigstore signing. In GitHub Actions
@@ -203,8 +205,8 @@ func (m *Ci) Release(
 	// ACTIONS_ID_TOKEN_REQUEST_TOKEN environment variable. Signing is skipped
 	// when omitted.
 	// +optional
-	oidcRequestToken *dagger.Secret,
-) (*dagger.Directory, error) {
+	oidcRequestToken *core.Secret,
+) (*core.Directory, error) {
 	name, version, err := splitReleaseTag(tag)
 	if err != nil {
 		return nil, err
@@ -269,12 +271,12 @@ func splitReleaseTag(tag string) (string, string, error) {
 // directory); dist lists the artifacts to upload.
 func (m *Ci) publishRelease(
 	ctx context.Context,
-	built *dagger.Container,
-	dist *dagger.Directory,
+	built *core.Container,
+	dist *core.Directory,
 	p *pkg,
 	tag, version string,
 	prerelease bool,
-) (*dagger.Directory, error) {
+) (*core.Directory, error) {
 	assets, err := releaseAssets(ctx, dist)
 	if err != nil {
 		return nil, err
@@ -325,12 +327,12 @@ func (m *Ci) publishRelease(
 func (m *Ci) publishImage(
 	ctx context.Context,
 	p *pkg,
-	dist *dagger.Directory,
+	dist *core.Directory,
 	version, registryUsername string,
-	registryPassword *dagger.Secret,
+	registryPassword *core.Secret,
 	oidcRequestURL string,
-	oidcRequestToken *dagger.Secret,
-) (*dagger.Directory, error) {
+	oidcRequestToken *core.Secret,
+) (*core.Directory, error) {
 	if p.image == nil {
 		return dist, nil
 	}
@@ -369,7 +371,7 @@ func (m *Ci) publishImage(
 // release: the archives, checksums, SBOMs, and checksum signature. The build
 // metadata (artifacts.json, metadata.json, config.yaml) and the unpacked binary
 // directories are left out.
-func releaseAssets(ctx context.Context, dist *dagger.Directory) ([]string, error) {
+func releaseAssets(ctx context.Context, dist *core.Directory) ([]string, error) {
 	entries, err := dist.Entries(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list dist: %w", err)
@@ -391,9 +393,9 @@ func releaseAssets(ctx context.Context, dist *dagger.Directory) ([]string, error
 
 // ghBinary returns the GitHub CLI binary for the release container's
 // architecture, downloaded in a dedicated container for independent caching.
-func ghBinary() *dagger.File {
+func ghBinary() *core.File {
 	v := strings.TrimPrefix(ghVersion, "v")
-	return dag.Container().
+	return core.NewContainer().
 		From(debianImage).
 		WithExec([]string{
 			"sh", "-c",
@@ -409,15 +411,15 @@ func ghBinary() *dagger.File {
 // runtimeImages builds the package's multi-arch container image variants from a
 // GoReleaser dist directory. Each variant is debian-slim with the package's
 // declared runtime apt packages and the matching cross-compiled binary.
-func (p *pkg) runtimeImages(ctx context.Context, dist *dagger.Directory, version string) ([]*dagger.Container, error) {
+func (p *pkg) runtimeImages(ctx context.Context, dist *core.Directory, version string) ([]*core.Container, error) {
 	platforms := []struct {
-		platform dagger.Platform
+		platform core.Platform
 		goarch   string
 	}{
 		{"linux/amd64", "amd64"},
 		{"linux/arm64", "arm64"},
 	}
-	variants := make([]*dagger.Container, len(platforms))
+	variants := make([]*core.Container, len(platforms))
 	created := time.Now().UTC().Format(time.RFC3339)
 
 	for i, pl := range platforms {
@@ -443,7 +445,7 @@ func (p *pkg) runtimeImages(ctx context.Context, dist *dagger.Directory, version
 // globbing for it rather than reconstructing the directory avoids assuming the
 // build id matches the package name or that the GOAMD64/GOARM64 variant suffix
 // takes its default value.
-func (p *pkg) distBinary(ctx context.Context, dist *dagger.Directory, goarch string) (*dagger.File, error) {
+func (p *pkg) distBinary(ctx context.Context, dist *core.Directory, goarch string) (*core.File, error) {
 	pattern := "*_linux_" + goarch + "_*/" + p.binary
 	matches, err := dist.Glob(ctx, pattern)
 	if err != nil {
@@ -461,8 +463,8 @@ func (p *pkg) distBinary(ctx context.Context, dist *dagger.Directory, goarch str
 // title is the package name and the repository-level OCI metadata (source, url,
 // license) is shared across packages; the description and runtime dependencies
 // come from the package's manifest.
-func (p *pkg) runtimeBase(platform dagger.Platform) *dagger.Container {
-	ctr := dag.Container(dagger.ContainerOpts{Platform: platform}).
+func (p *pkg) runtimeBase(platform core.Platform) *core.Container {
+	ctr := core.NewContainer(core.ContainerOpts{Platform: platform}).
 		From(debianImage).
 		WithLabel("org.opencontainers.image.title", p.name).
 		WithLabel("org.opencontainers.image.description", p.image.description).
@@ -490,12 +492,12 @@ func (p *pkg) runtimeBase(platform dagger.Platform) *dagger.Container {
 func (m *Ci) publishImages(
 	ctx context.Context,
 	p *pkg,
-	variants []*dagger.Container,
+	variants []*core.Container,
 	tags []string,
 	registryUsername string,
-	registryPassword *dagger.Secret,
+	registryPassword *core.Secret,
 ) ([]string, error) {
-	publisher := dag.Container()
+	publisher := core.NewContainer()
 	if registryPassword != nil {
 		host, err := m.Goreleaser.RegistryHost(ctx, p.image.registry)
 		if err != nil {
@@ -510,7 +512,7 @@ func (m *Ci) publishImages(
 	for i, t := range tags {
 		ref := fmt.Sprintf("%s:%s", p.image.registry, t)
 		g.Go(func() error {
-			digest, err := publisher.Publish(gCtx, ref, dagger.ContainerPublishOpts{
+			digest, err := publisher.Publish(gCtx, ref, core.ContainerPublishOpts{
 				PlatformVariants: variants,
 			})
 			if err != nil {
@@ -537,9 +539,9 @@ func (m *Ci) signImages(
 	p *pkg,
 	digests []string,
 	registryUsername string,
-	registryPassword *dagger.Secret,
+	registryPassword *core.Secret,
 	oidcRequestURL string,
-	oidcRequestToken *dagger.Secret,
+	oidcRequestToken *core.Secret,
 ) error {
 	if oidcRequestToken == nil {
 		return nil
@@ -559,17 +561,17 @@ func (m *Ci) signImages(
 	}
 
 	return m.Goreleaser.SignKeyless(ctx, toSign, oidcRequestURL, oidcRequestToken,
-		dagger.GoreleaserSignKeylessOpts{
+		goreleaser.GoreleaserSignKeylessOpts{
 			RegistryHost:     host,
 			RegistryUsername: registryUsername,
 			RegistryPassword: registryPassword,
 		})
 }
 
-// optSecretVariable returns a [dagger.WithContainerFunc] that adds a secret
+// optSecretVariable returns a [core.WithContainerFunc] that adds a secret
 // environment variable when the secret is non-nil, and is a no-op otherwise.
-func optSecretVariable(name string, secret *dagger.Secret) dagger.WithContainerFunc {
-	return func(ctr *dagger.Container) *dagger.Container {
+func optSecretVariable(name string, secret *core.Secret) core.WithContainerFunc {
+	return func(ctr *core.Container) *core.Container {
 		if secret == nil {
 			return ctr
 		}

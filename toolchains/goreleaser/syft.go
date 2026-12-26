@@ -2,10 +2,10 @@
 // is part of the same release pipeline: WithSyft installs the syft binary into a
 // release container, where GoReleaser's sbom step drives it to produce an SBOM
 // per archive. The syft version is pinned in one place.
-package main
+package goreleaser
 
 import (
-	"dagger/goreleaser/internal/dagger"
+	"dagger.io/dagger/core"
 )
 
 const (
@@ -21,15 +21,15 @@ const (
 
 // syftBinary returns the syft executable, extracted from the official image so
 // it can be layered onto a release container (e.g. a goreleaser release base).
-func (m *Goreleaser) syftBinary() *dagger.File {
-	return dag.Container().From(syftImage).File(syftBinPath)
+func (m *Goreleaser) syftBinary() *core.File {
+	return core.NewContainer().From(syftImage).File(syftBinPath)
 }
 
 // WithSyft installs the syft binary at /usr/local/bin/syft in the given
 // container, for tools (like GoReleaser's sbom step) that invoke it.
 func (m *Goreleaser) WithSyft(
 	// Container to install syft into.
-	ctr *dagger.Container,
-) *dagger.Container {
+	ctr *core.Container,
+) *core.Container {
 	return ctr.WithFile("/usr/local/bin/syft", m.syftBinary())
 }

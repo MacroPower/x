@@ -7,7 +7,7 @@
 // across projects: containers cross Dagger module boundaries, closures do not.
 // Cache-busting belongs in the stage container (applied before the work, e.g.
 // via the go toolchain's CacheBust) -- this harness only evaluates and times.
-package main
+package bench
 
 import (
 	"context"
@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"dagger/bench/internal/dagger"
+	"dagger.io/dagger/core"
 
 	"golang.org/x/sync/errgroup"
 )
@@ -33,7 +33,7 @@ type stage struct {
 	// Stage name (e.g. "lint", "test").
 	Name string // +private
 	// Container whose evaluation is the work to time.
-	Ctr *dagger.Container // +private
+	Ctr *core.Container // +private
 }
 
 // New creates an empty [Bench].
@@ -60,7 +60,7 @@ func (b *Bench) WithStage(
 	// Stage name (e.g. "lint", "test").
 	name string,
 	// Container whose evaluation is the work to time.
-	ctr *dagger.Container,
+	ctr *core.Container,
 ) *Bench {
 	return &Bench{Stages: append(b.Stages, &stage{Name: name, Ctr: ctr})}
 }
@@ -122,7 +122,7 @@ func (b *Bench) runParallel(ctx context.Context) []*Result {
 }
 
 // timeStage syncs a single stage container and records its wall-clock duration.
-func timeStage(ctx context.Context, name string, ctr *dagger.Container) *Result {
+func timeStage(ctx context.Context, name string, ctr *core.Container) *Result {
 	start := time.Now()
 	_, err := ctr.Sync(ctx)
 	elapsed := time.Since(start).Seconds()

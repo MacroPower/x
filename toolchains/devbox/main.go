@@ -2,13 +2,14 @@
 // installing and caching the packages declared in its devbox.json so CI uses
 // the same toolchain as local development. The full command surface stays in
 // the consuming project, which composes Run with its own scripts.
-package main
+package devbox
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
-	"dagger/devbox/internal/dagger"
+	"dagger.io/dagger/core"
 )
 
 const (
@@ -44,11 +45,15 @@ const (
 	workdir = "/src"
 )
 
+// ErrSourceRequired indicates that the caller passed neither a source directory
+// nor a workspace to read one from.
+var ErrSourceRequired = errors.New("source or workspace is required")
+
 // Devbox runs commands inside a project's Devbox environment. Create instances
 // with [New].
 type Devbox struct {
 	// Project source directory.
-	Source *dagger.Directory
+	Source *core.Directory
 	// Image, when set, is a prebuilt devbox container image with Nix and the
 	// devbox CLI preinstalled and /nix owned by the devbox user. When empty,
 	// an equivalent image is built in-module from the debian base.
@@ -59,10 +64,15 @@ type Devbox struct {
 
 // New creates a new [Devbox] module.
 func New(
-	// Project source directory. To exclude paths, the consuming project passes
-	// a filtered directory, such as through a setting in its dagger.toml.
-	// +defaultPath="/"
-	source *dagger.Directory,
+	// Workspace to read the project source from when source is unset. The
+	// Dagger CLI supplies it.
+	// +optional
+	ws *core.Workspace,
+	// Project source directory, which defaults to the workspace root. To
+	// exclude paths, the consuming project passes a filtered directory, such as
+	// through a setting in its dagger.toml.
+	// +optional
+	source *core.Directory,
 	// Prebuilt devbox container image. When empty, the image is built
 	// in-module from the debian base with pinned Nix and devbox.
 	// +optional
@@ -71,7 +81,13 @@ func New(
 	// collisions when multiple projects share an engine.
 	// +optional
 	cacheNamespace string,
-) *Devbox {
+) (*Devbox, error) {
+	if source == nil {
+		if ws == nil {
+			return nil, ErrSourceRequired
+		}
+		source = ws.Directory("/")
+	}
 	if cacheNamespace == "" {
 		cacheNamespace = defaultCacheNamespace
 	}
@@ -79,7 +95,7 @@ func New(
 		Source:         source,
 		Image:          image,
 		CacheNamespace: cacheNamespace,
-	}
+	}, nil
 }
 
 // Base returns the devbox image with the Nix store mounted as a cache volume.
@@ -94,15 +110,15 @@ func New(
 // new image's bootstrap store is never shadowed by a stale snapshot. Writes
 // are serialized (Locked) since the Nix store is backed by a SQLite database
 // that concurrent writers can corrupt.
-func (m *Devbox) Base() *dagger.Container {
+func (m *Devbox) Base() *core.Container {
 	ctr, key := m.image()
 	return ctr.WithMountedCache(
 		nixStore,
-		dag.CacheVolume(m.CacheNamespace+":nix:"+key),
-		dagger.ContainerWithMountedCacheOpts{
+		core.NewCacheVolume(m.CacheNamespace+":nix:"+key),
+		core.ContainerWithMountedCacheOpts{
 			Source:  ctr.Directory(nixStore),
 			Owner:   containerUser,
-			Sharing: dagger.CacheSharingModeLocked,
+			Sharing: core.CacheSharingModeLocked,
 		},
 	)
 }
@@ -117,12 +133,12 @@ func (m *Devbox) Base() *dagger.Container {
 // launcher, a versioned Nix installer instead of the nixos.org redirect) so
 // the bootstrap /nix store that [Devbox.Base] seeds the cache volume from is
 // reproducible.
-func (m *Devbox) image() (*dagger.Container, string) {
+func (m *Devbox) image() (*core.Container, string) {
 	if m.Image != "" {
-		return dag.Container().From(m.Image), m.Image
+		return core.NewContainer().From(m.Image), m.Image
 	}
 
-	ctr := dag.Container().
+	ctr := core.NewContainer().
 		From(debianImage).
 		WithExec([]string{"sh", "-c",
 			"apt-get update" +
@@ -171,10 +187,10 @@ func (m *Devbox) image() (*dagger.Container, string) {
 // devbox.jsonc and lockfile, after `devbox install` realises the declared
 // packages into the cached Nix store. It adds only the manifest, so the
 // lockfile keys the install layer rather than every source change.
-func (m *Devbox) Install() *dagger.Container {
+func (m *Devbox) Install() *core.Container {
 	return m.Base().
 		WithWorkdir(workdir).
-		WithDirectory(workdir, m.Source, dagger.ContainerWithDirectoryOpts{
+		WithDirectory(workdir, m.Source, core.ContainerWithDirectoryOpts{
 			Include: []string{"devbox.json", "devbox.jsonc", "devbox.lock", "devbox.d/**"},
 			Owner:   containerUser,
 		}).
@@ -186,8 +202,8 @@ func (m *Devbox) Install() *dagger.Container {
 // further steps or wrap it (e.g. with a cache-bust) for benchmarks. Source is
 // overlaid rather than replacing the mount, so the .devbox state produced by
 // Install survives (provided the consumer ignores .devbox).
-func (m *Devbox) WithSource() *dagger.Container {
-	return m.Install().WithDirectory(workdir, m.Source, dagger.ContainerWithDirectoryOpts{
+func (m *Devbox) WithSource() *core.Container {
+	return m.Install().WithDirectory(workdir, m.Source, core.ContainerWithDirectoryOpts{
 		Owner: containerUser,
 	})
 }

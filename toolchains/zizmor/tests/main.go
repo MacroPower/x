@@ -1,22 +1,24 @@
-// Package main implements fixture-based tests for the zizmor toolchain module.
+// Package tests implements fixture-based tests for the zizmor toolchain module.
 // A clean workflow set must pass the lint; a workflow with a template-injection
 // finding (a stable offline zizmor audit) must fail it.
-package main
+package tests
 
 import (
 	"context"
 	"errors"
 	"fmt"
 
-	"dagger/tests/internal/dagger"
+	"dagger.io/dagger/core"
+
+	"dagger/tests/internal/dagger/clients/zizmor"
 )
 
 // Tests exercises the zizmor toolchain.
 type Tests struct{}
 
 // fixture returns the named fixture project under testdata.
-func (t *Tests) fixture(name string) *dagger.Directory {
-	return dag.CurrentModule().Source().Directory("testdata/" + name)
+func (t *Tests) fixture(name string) *core.Directory {
+	return core.NewCurrentModule().Source().Directory("testdata/" + name)
 }
 
 // All runs every test in sequence and reports the first failure.
@@ -39,13 +41,13 @@ func (t *Tests) All(ctx context.Context) error {
 
 // LintClean verifies a finding-free workflow set passes the lint.
 func (t *Tests) LintClean(ctx context.Context) error {
-	return checkError(ctx, dag.Zizmor(dagger.ZizmorOpts{Source: t.fixture("clean")}).Lint())
+	return checkError(ctx, zizmor.New(zizmor.ZizmorOpts{Source: t.fixture("clean")}).Lint())
 }
 
 // LintDetectsIssue verifies a workflow with a template-injection finding fails
 // the lint, proving zizmor runs and its exit code is honored.
 func (t *Tests) LintDetectsIssue(ctx context.Context) error {
-	passed, err := dag.Zizmor(dagger.ZizmorOpts{Source: t.fixture("dirty")}).Lint().Pass(ctx)
+	passed, err := zizmor.New(zizmor.ZizmorOpts{Source: t.fixture("dirty")}).Lint().Pass(ctx)
 	if err != nil {
 		return err
 	}
@@ -59,12 +61,12 @@ func (t *Tests) LintDetectsIssue(ctx context.Context) error {
 // zizmor's built-in defaults and passes, rather than erroring on a missing
 // config. This is the "droppable into any consumer" path.
 func (t *Tests) LintNoConfig(ctx context.Context) error {
-	return checkError(ctx, dag.Zizmor(dagger.ZizmorOpts{Source: t.fixture("no-config")}).Lint())
+	return checkError(ctx, zizmor.New(zizmor.ZizmorOpts{Source: t.fixture("no-config")}).Lint())
 }
 
 // checkError runs a check of another module and returns the failure of the
 // check as an error. It returns nil when the check passes.
-func checkError(ctx context.Context, check *dagger.Check) error {
+func checkError(ctx context.Context, check *core.Check) error {
 	failure, err := check.Error(ctx)
 	if err != nil {
 		return fmt.Errorf("run check: %w", err)

@@ -3,14 +3,15 @@
 // tag/digest helpers shared by release pipelines. The full release
 // orchestration (publishing, signing, runtime images) stays in each project's
 // own CI module, which composes these primitives.
-package main
+package goreleaser
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
-	"dagger/goreleaser/internal/dagger"
+	"dagger.io/dagger/core"
 	"dagger/goreleaser/release"
 )
 
@@ -24,13 +25,17 @@ const (
 	debianImage    = "public.ecr.aws/docker/library/debian:13-slim" // renovate: datasource=docker depName=public.ecr.aws/docker/library/debian
 )
 
+// ErrSourceRequired indicates that the caller passed neither a source directory
+// nor a workspace to read one from.
+var ErrSourceRequired = errors.New("source or workspace is required")
+
 // Goreleaser provides reusable GoReleaser CI primitives. Create instances
 // with [New].
 type Goreleaser struct {
 	// Project source directory.
-	Source *dagger.Directory
+	Source *core.Directory
 	// Base container to build on (typically the consumer's Go build base).
-	Base *dagger.Container
+	Base *core.Container
 	// GoReleaser version, used to compose the default image tag.
 	Version string
 	// goreleaser container image. Defaults to ghcr.io/goreleaser/goreleaser at
@@ -43,15 +48,20 @@ type Goreleaser struct {
 
 // New creates a [Goreleaser] module with the given project source directory.
 func New(
-	// Project source directory. To exclude paths, the consuming project passes
-	// a filtered directory, such as through a setting in its dagger.toml.
-	// +defaultPath="/"
-	source *dagger.Directory,
+	// Workspace to read the project source from when source is unset. The
+	// Dagger CLI supplies it.
+	// +optional
+	ws *core.Workspace,
+	// Project source directory, which defaults to the workspace root. To
+	// exclude paths, the consuming project passes a filtered directory, such as
+	// through a setting in its dagger.toml.
+	// +optional
+	source *core.Directory,
 	// Base container to build on, typically the consumer's Go build base
 	// (e.g. the go toolchain's Base()), so GoReleaser reuses its caches and
 	// Go version. When nil, a plain golang base at goVersion is used.
 	// +optional
-	base *dagger.Container,
+	base *core.Container,
 	// Go version for the fallback base image. Only used when base is nil.
 	// +optional
 	goVersion string,
@@ -65,7 +75,13 @@ func New(
 	// Git remote URL to configure as origin on the bootstrapped repo.
 	// +optional
 	remoteURL string,
-) *Goreleaser {
+) (*Goreleaser, error) {
+	if source == nil {
+		if ws == nil {
+			return nil, ErrSourceRequired
+		}
+		source = ws.Directory("/")
+	}
 	if goVersion == "" {
 		goVersion = defaultGoVersion
 	}
@@ -76,7 +92,7 @@ func New(
 		image = "ghcr.io/goreleaser/goreleaser:" + version
 	}
 	if base == nil {
-		base = dag.Container().From(defaultGoImage + ":" + goVersion).WithWorkdir("/src")
+		base = core.NewContainer().From(defaultGoImage + ":" + goVersion).WithWorkdir("/src")
 	}
 	return &Goreleaser{
 		Source:    source,
@@ -84,7 +100,7 @@ func New(
 		Version:   version,
 		Image:     image,
 		RemoteURL: remoteURL,
-	}
+	}, nil
 }
 
 // ---------------------------------------------------------------------------
@@ -94,16 +110,16 @@ func New(
 // Binary returns the goreleaser executable, extracted from the configured image
 // so it can be layered onto another container (e.g. a release base alongside
 // cosign and syft).
-func (m *Goreleaser) Binary() *dagger.File {
-	return dag.Container().From(m.Image).File("/usr/bin/goreleaser")
+func (m *Goreleaser) Binary() *core.File {
+	return core.NewContainer().From(m.Image).File("/usr/bin/goreleaser")
 }
 
 // WithGoreleaser installs the goreleaser binary at /usr/local/bin/goreleaser in
 // the given container, for layering onto a caller's own build environment.
 func (m *Goreleaser) WithGoreleaser(
 	// Container to install goreleaser into.
-	ctr *dagger.Container,
-) *dagger.Container {
+	ctr *core.Container,
+) *core.Container {
 	return ctr.WithFile("/usr/local/bin/goreleaser", m.Binary())
 }
 
@@ -112,13 +128,13 @@ func (m *Goreleaser) WithGoreleaser(
 // callers mount source and bootstrap a git repo before running goreleaser.
 // The binary is copied out of the official image rather than running that
 // image directly, so it layers onto the caller's Go build environment.
-func (m *Goreleaser) GoreleaserBase() *dagger.Container {
+func (m *Goreleaser) GoreleaserBase() *core.Container {
 	return m.WithGoreleaser(m.Base)
 }
 
 // CheckBase returns a container with goreleaser, the project source mounted
 // at /src, and a bootstrapped git repo -- sufficient for `goreleaser check`.
-func (m *Goreleaser) CheckBase() *dagger.Container {
+func (m *Goreleaser) CheckBase() *core.Container {
 	ctr := m.GoreleaserBase().
 		WithMountedDirectory("/src", m.Source).
 		WithWorkdir("/src")
@@ -147,11 +163,11 @@ func (m *Goreleaser) Check(ctx context.Context) error {
 // continue to work. A fixed committer date keeps the result cache-stable.
 func (m *Goreleaser) EnsureGitRepo(
 	// Container to initialize.
-	ctr *dagger.Container,
+	ctr *core.Container,
 	// Remote URL to add as origin. When empty, no remote is configured.
 	// +optional
 	remoteURL string,
-) *dagger.Container {
+) *core.Container {
 	remoteCmd := ""
 	if remoteURL != "" {
 		remoteCmd = "git remote add origin " + remoteURL + " && "
@@ -181,9 +197,9 @@ func (m *Goreleaser) EnsureGitRepo(
 func (m *Goreleaser) VerifyBinaryPlatform(
 	ctx context.Context,
 	// Built binary to inspect.
-	bin *dagger.File,
+	bin *core.File,
 	// Target platform (e.g. "linux/amd64").
-	platform dagger.Platform,
+	platform core.Platform,
 ) error {
 	expected, err := release.FileArch(string(platform))
 	if err != nil {
@@ -196,7 +212,7 @@ func (m *Goreleaser) VerifyBinaryPlatform(
 	}
 
 	mntPath := "/mnt/" + name
-	out, err := dag.Container().
+	out, err := core.NewContainer().
 		From(debianImage).
 		WithExec([]string{"sh", "-c", "apt-get update -qq && apt-get install -y -qq file"}).
 		WithMountedFile(mntPath, bin).

@@ -15,20 +15,21 @@
     "gomodUpdateImportPaths",
   ],
   packageRules: [
-    // `task dagger:update` bumps the Dagger CLI in lockstep with every
-    // module's engineVersion and the devbox flake pin, so Renovate must not
-    // move the dagger-for-github version input on its own.
+    // `task dagger:update` bumps the Dagger CLI in lockstep with the devbox
+    // flake pin, so Renovate must not move the dagger-for-github version input
+    // on its own.
     {
       matchManagers: ["github-actions"],
       matchDepNames: ["dagger"],
       enabled: false,
     },
-    // The Dagger Go SDK's telemetry builds only against the OpenTelemetry
-    // versions it pins. `task dagger:update` moves these packages with the SDK.
+    // The Dagger Go SDK pins dagger.io/dagger to the API version that it
+    // targets, and that library builds only against the OpenTelemetry versions
+    // it pins. `task dagger:update` moves these packages with the SDK.
     {
       matchManagers: ["gomod"],
       matchFileNames: ["ci/**", "toolchains/**"],
-      matchPackageNames: ["go.opentelemetry.io/otel", "go.opentelemetry.io/otel/**"],
+      matchPackageNames: ["dagger.io/dagger", "go.opentelemetry.io/otel", "go.opentelemetry.io/otel/**"],
       enabled: false,
     },
     // Renovate treats every 0.x update as breaking, so these updates wait for

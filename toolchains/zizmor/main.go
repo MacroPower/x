@@ -1,10 +1,11 @@
 // Zizmor lints GitHub Actions workflows for security issues using zizmor.
-package main
+package zizmor
 
 import (
 	"context"
+	"errors"
 
-	"dagger/zizmor/internal/dagger"
+	"dagger.io/dagger/core"
 )
 
 const (
@@ -13,11 +14,15 @@ const (
 	defaultWorkflowsDir = ".github/workflows"
 )
 
+// ErrSourceRequired indicates that the caller passed neither a source directory
+// nor a workspace to read one from.
+var ErrSourceRequired = errors.New("source or workspace is required")
+
 // Zizmor lints GitHub Actions workflows for security issues using zizmor.
 // Create instances with [New].
 type Zizmor struct {
 	// Project source directory.
-	Source *dagger.Directory
+	Source *core.Directory
 	// zizmor container image reference.
 	Image string
 	// Path to the zizmor config file, relative to the source root. When empty,
@@ -31,10 +36,15 @@ type Zizmor struct {
 
 // New creates a new [Zizmor] module.
 func New(
-	// Project source directory. To exclude paths, the consuming project passes
-	// a filtered directory, such as through a setting in its dagger.toml.
-	// +defaultPath="/"
-	source *dagger.Directory,
+	// Workspace to read the project source from when source is unset. The
+	// Dagger CLI supplies it.
+	// +optional
+	ws *core.Workspace,
+	// Project source directory, which defaults to the workspace root. To
+	// exclude paths, the consuming project passes a filtered directory, such as
+	// through a setting in its dagger.toml.
+	// +optional
+	source *core.Directory,
 	// zizmor container image.
 	// +optional
 	image string,
@@ -45,7 +55,13 @@ func New(
 	// Directory of workflows to lint, relative to the source root.
 	// +optional
 	workflowsDir string,
-) *Zizmor {
+) (*Zizmor, error) {
+	if source == nil {
+		if ws == nil {
+			return nil, ErrSourceRequired
+		}
+		source = ws.Directory("/")
+	}
 	if image == "" {
 		image = defaultImage
 	}
@@ -57,14 +73,14 @@ func New(
 		Image:        image,
 		ConfigPath:   configPath,
 		WorkflowsDir: workflowsDir,
-	}
+	}, nil
 }
 
 // LintBase returns the zizmor container with the project source mounted at
 // /src. It is exposed so consumers can wrap it (e.g. with a cache-bust) for
 // benchmarks without pulling in another toolchain dependency.
-func (m *Zizmor) LintBase() *dagger.Container {
-	return dag.Container().
+func (m *Zizmor) LintBase() *core.Container {
+	return core.NewContainer().
 		From(m.Image).
 		WithMountedDirectory("/src", m.Source).
 		WithWorkdir("/src")

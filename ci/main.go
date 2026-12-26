@@ -12,14 +12,19 @@
 // Renovate-config validation stays self-contained here (a pinned
 // renovate-config-validator in a Node container) because it is the one check
 // neither devbox nor a shared toolchain provides.
-package main
+package ci
 
 import (
 	"context"
 	"errors"
 	"fmt"
 
-	"dagger/ci/internal/dagger"
+	"dagger.io/dagger/core"
+
+	"dagger/ci/internal/dagger/clients/devbox"
+	"dagger/ci/internal/dagger/clients/goreleaser"
+	"dagger/ci/internal/dagger/clients/security"
+	"dagger/ci/internal/dagger/clients/zizmor"
 )
 
 const (
@@ -56,18 +61,18 @@ var scanExclude = []string{"ci", "toolchains"}
 // Ci provides CI functions for the x repository. Create instances with [New].
 type Ci struct {
 	// Project source directory.
-	Source *dagger.Directory
+	Source *core.Directory
 	// Devbox toolchain instance the task-based checks run inside.
-	Devbox *dagger.Devbox // +private
+	Devbox *devbox.Devbox // +private
 	// Goreleaser toolchain used to build, validate, and release the monorepo's
 	// binary packages, including its folded-in cosign signing and syft SBOM
 	// helpers (see release.go).
-	Goreleaser *dagger.Goreleaser // +private
+	Goreleaser *goreleaser.Goreleaser // +private
 	// Scanner is the security toolchain (Trivy) backing [Ci.Security]. Named
 	// Scanner rather than Security to avoid colliding with that method.
-	Scanner *dagger.Security // +private
+	Scanner *security.Security // +private
 	// Zizmor is the zizmor toolchain backing [Ci.LintActions].
-	Zizmor *dagger.Zizmor // +private
+	Zizmor *zizmor.Zizmor // +private
 }
 
 // New creates an [Ci] module with the given project source directory.
@@ -75,24 +80,24 @@ func New(
 	// Project source directory.
 	// +defaultPath="/"
 	// +ignore=[".git", ".claude", ".worktrees", ".devbox", ".task", ".test", ".tmp", "dist", "toolchains"]
-	source *dagger.Directory,
+	source *core.Directory,
 ) *Ci {
 	return &Ci{
 		Source: source,
-		Devbox: dag.Devbox(dagger.DevboxOpts{
+		Devbox: devbox.New(devbox.DevboxOpts{
 			Source:         source,
 			CacheNamespace: cacheNamespace,
 		}),
-		Goreleaser: dag.Goreleaser(dagger.GoreleaserOpts{
+		Goreleaser: goreleaser.New(goreleaser.GoreleaserOpts{
 			Source:    source,
 			Version:   goreleaserVersion,
 			RemoteURL: repoRemoteURL,
 		}),
-		Scanner: dag.Security(dagger.SecurityOpts{
-			Source:         source.Filter(dagger.DirectoryFilterOpts{Exclude: scanExclude}),
+		Scanner: security.New(security.SecurityOpts{
+			Source:         source.Filter(core.DirectoryFilterOpts{Exclude: scanExclude}),
 			CacheNamespace: cacheNamespace + ":security",
 		}),
-		Zizmor: dag.Zizmor(dagger.ZizmorOpts{
+		Zizmor: zizmor.New(zizmor.ZizmorOpts{
 			Source:     source,
 			ConfigPath: zizmorConfig,
 		}),
@@ -103,20 +108,20 @@ func New(
 // overlaid and the Go module, build, and golangci-lint caches mounted, ready
 // to run `devbox run -- task <target>`. The caches persist across runs so the
 // containerized tasks reuse work the way the local toolchain does.
-func (m *Ci) env() *dagger.Container {
-	owner := dagger.ContainerWithMountedCacheOpts{Owner: devboxUser}
+func (m *Ci) env() *core.Container {
+	owner := core.ContainerWithMountedCacheOpts{Owner: devboxUser}
 	return m.Devbox.WithSource().
-		WithMountedCache(devboxHome+"/go/pkg/mod", dag.CacheVolume(cacheNamespace+":gomod"), owner).
+		WithMountedCache(devboxHome+"/go/pkg/mod", core.NewCacheVolume(cacheNamespace+":gomod"), owner).
 		WithEnvVariable("GOMODCACHE", devboxHome+"/go/pkg/mod").
 		// Mounting pkg/mod leaves its parents root-owned, and go creates
 		// pkg/sumdb beside it to record checksum-database state; without a
 		// writable mount there, verifying any checksum absent from go.sum
 		// fails with a misleading "open .../sumdb/.../latest: no such file"
 		// error.
-		WithMountedCache(devboxHome+"/go/pkg/sumdb", dag.CacheVolume(cacheNamespace+":gosumdb"), owner).
-		WithMountedCache(devboxHome+"/.cache/go-build", dag.CacheVolume(cacheNamespace+":gobuild"), owner).
+		WithMountedCache(devboxHome+"/go/pkg/sumdb", core.NewCacheVolume(cacheNamespace+":gosumdb"), owner).
+		WithMountedCache(devboxHome+"/.cache/go-build", core.NewCacheVolume(cacheNamespace+":gobuild"), owner).
 		WithEnvVariable("GOCACHE", devboxHome+"/.cache/go-build").
-		WithMountedCache(devboxHome+"/.cache/golangci-lint", dag.CacheVolume(cacheNamespace+":golangci-lint"), owner)
+		WithMountedCache(devboxHome+"/.cache/golangci-lint", core.NewCacheVolume(cacheNamespace+":golangci-lint"), owner)
 }
 
 // runTask runs a Taskfile target inside the devbox environment, failing if it
@@ -167,7 +172,7 @@ func (m *Ci) Security(ctx context.Context) error {
 // [Ci.Security], it does not gate on findings: SARIF capture must produce the
 // file even when vulnerabilities are present, so they can be published to the
 // Security tab. It scans the same source as the gate.
-func (m *Ci) SecuritySourceSarif() *dagger.File {
+func (m *Ci) SecuritySourceSarif() *core.File {
 	return m.Scanner.ScanSourceSarif()
 }
 
@@ -184,7 +189,7 @@ func (m *Ci) LintActions(ctx context.Context) error {
 
 // checkError runs a check of another module and returns the failure of the
 // check as an error. It returns nil when the check passes.
-func checkError(ctx context.Context, check *dagger.Check) error {
+func checkError(ctx context.Context, check *core.Check) error {
 	failure, err := check.Error(ctx)
 	if err != nil {
 		return fmt.Errorf("run check: %w", err)
@@ -202,7 +207,7 @@ func checkError(ctx context.Context, check *dagger.Check) error {
 // TestCoverage runs all tests with coverage profiling inside the devbox
 // environment (mirroring `task go:test:cover`) and returns the coverage
 // profile file.
-func (m *Ci) TestCoverage() *dagger.File {
+func (m *Ci) TestCoverage() *core.File {
 	return m.env().
 		WithExec([]string{"devbox", "run", "--", "task", "go:test:cover"}).
 		File(".test/coverage.txt")
@@ -216,9 +221,9 @@ func (m *Ci) TestCoverage() *dagger.File {
 //
 // +check
 func (m *Ci) LintRenovate(ctx context.Context) error {
-	_, err := dag.Container().
+	_, err := core.NewContainer().
 		From(renovateImage).
-		WithMountedCache("/root/.npm", dag.CacheVolume(cacheNamespace+":npm")).
+		WithMountedCache("/root/.npm", core.NewCacheVolume(cacheNamespace+":npm")).
 		WithExec([]string{"npm", "install", "-g", "renovate@" + renovateVersion}).
 		WithMountedFile("/src/"+renovateConfig, m.Source.File(renovateConfig)).
 		WithWorkdir("/src").
