@@ -72,7 +72,7 @@ Each module is self-contained: its own `go.mod`/`go.sum` and no relative
 submodules that run against synthetic fixtures rather than any real project
 layout. Most modules read them from a `tests/testdata/fixture` directory, and
 `bench` constructs its fixtures inline. Run a single module's suite with
-`dagger call -m tests all` from its directory, or `task dagger:test` from the
+`dagger api call -m tests all` from its directory, or `task dagger:test` from the
 repo root to run every published toolchain's suite — it discovers them from the
 `tests/` submodules.
 

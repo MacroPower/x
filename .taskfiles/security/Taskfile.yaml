@@ -15,8 +15,8 @@ tasks:
 
   sarif-source:
     desc: Generates the source-dependency SARIF report (GitHub Code Scanning)
-    cmd: dagger call ci security-source-sarif export --path trivy-source.sarif
+    cmd: dagger api call ci security-source-sarif export --path trivy-source.sarif
 
   sarif-image:
     desc: Generates the container-image SARIF report (GitHub Code Scanning)
-    cmd: dagger call ci security-image-sarif export --path trivy-image.sarif
+    cmd: dagger api call ci security-image-sarif export --path trivy-image.sarif

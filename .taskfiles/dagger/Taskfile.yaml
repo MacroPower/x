@@ -20,7 +20,7 @@ tasks:
           | sed -E 's#toolchains/(.+)/tests/dagger-module.toml#\1#'
     cmds:
       - for: { var: TOOLCHAIN_MODULES }
-        cmd: dagger call -m toolchains/{{.ITEM}}/tests all
+        cmd: dagger api call -m toolchains/{{.ITEM}}/tests all
 
   generate:check:
     desc: Verifies that the committed Dagger bindings are up to date

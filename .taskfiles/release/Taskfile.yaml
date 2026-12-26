@@ -25,4 +25,4 @@ tasks:
     desc: Cross-compiles a package for all targets without publishing (PACKAGE=<dir>)
     requires:
       vars: [PACKAGE]
-    cmd: dagger call ci build --pkg={{.PACKAGE}} export --path={{.DIST}}
+    cmd: dagger api call ci build --pkg={{.PACKAGE}} export --path={{.DIST}}
