@@ -22,7 +22,7 @@ tasks:
       - .github/workflows/*.yml
       - .github/zizmor.yaml
     cmds:
-      - dagger call ci lint-actions
+      - dagger check dag://ci/lint-actions
 
   renovate:lint:
     desc: Validates the Renovate configuration with renovate-config-validator
@@ -36,7 +36,7 @@ tasks:
     sources:
       - .github/renovate.json5
     cmds:
-      - dagger call ci lint-renovate
+      - dagger check dag://ci/lint-renovate
 
   lint:
     desc: Lints GitHub configuration (Actions workflows + Renovate config)

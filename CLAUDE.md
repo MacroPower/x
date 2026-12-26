@@ -15,7 +15,7 @@ task check:all # Everything CI runs (adds security + GitHub config + releaser, v
 Devbox provides all required tools on PATH automatically.
 
 CI runs these same tasks inside the devbox environment via the `ci` Dagger
-toolchain (`dagger call ci <task>`), so local and CI execute identical commands.
+module (`dagger check dag://ci/<task>`), so local and CI execute identical commands.
 
 ## Architecture
 

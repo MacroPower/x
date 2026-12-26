@@ -16,7 +16,7 @@ tasks:
     sources:
       - "*/.goreleaser.yaml"
       - "*/release.yaml"
-    cmd: dagger call ci lint-releaser
+    cmd: dagger check dag://ci/lint-releaser
 
   # snapshot is not fingerprinted here: it cross-compiles a package, whose
   # build inputs span sibling workspace modules, and Dagger's content-addressed
