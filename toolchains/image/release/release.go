@@ -1,11 +1,13 @@
-// Package release derives image tags, formats image digests, and hashes image
-// definitions. It does not import Dagger, so `go test` runs its tests without
-// an engine.
+// Package release derives image tags, formats image digests, hashes image
+// definitions, and reads image indexes. It also retries requests that reach a
+// rate limit. It does not import Dagger, so `go test` runs its tests without an
+// engine.
 package release
 
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"slices"
@@ -88,6 +90,33 @@ func FormatDigestChecksums(refs []string) string {
 		fmt.Fprintf(&b, "%s  %s\n", digest, trimTag(name))
 	}
 	return b.String()
+}
+
+// IndexPlatforms returns the platforms that an image index lists, such as
+// "linux/amd64". It lists platforms that differ only in their variant one time,
+// and it skips the entries of attestations, whose platform is "unknown". The
+// list is empty when the manifest is not an index.
+func IndexPlatforms(manifest []byte) ([]string, error) {
+	var index struct {
+		Manifests []struct {
+			Platform struct {
+				OS           string `json:"os"`
+				Architecture string `json:"architecture"`
+			} `json:"platform"`
+		} `json:"manifests"`
+	}
+	if err := json.Unmarshal(manifest, &index); err != nil {
+		return nil, err
+	}
+	platforms := []string{}
+	for _, m := range index.Manifests {
+		platform := m.Platform.OS + "/" + m.Platform.Architecture
+		if m.Platform.OS == "" || m.Platform.OS == "unknown" || slices.Contains(platforms, platform) {
+			continue
+		}
+		platforms = append(platforms, platform)
+	}
+	return platforms, nil
 }
 
 // RegistryHost returns the host and the optional port of an image repository.

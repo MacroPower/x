@@ -34,6 +34,12 @@ var (
 	ErrReadPublished = errors.New("read published image")
 )
 
+// errCrane indicates that a crane command failed.
+var errCrane = errors.New("crane failed")
+
+// retryDelays holds the wait before each new attempt after a rate limit.
+var retryDelays = []time.Duration{5 * time.Second, 15 * time.Second, 30 * time.Second}
+
 // generatedFiles lists the files of a Dagger module that Dagger or Go generates,
 // and its README. A Dagger update changes the generated files, but it does not
 // change the image that the module builds.
@@ -184,7 +190,8 @@ func (m *Image) push(
 
 // Copy copies an image to another repository, such as a mirror of an upstream
 // image. The copy keeps the digest and every platform of the source image. Copy
-// does not sign the image.
+// does not sign the image. It tries again after a delay when a registry reports
+// a rate limit.
 //
 // +cache="never"
 func (m *Image) Copy(
@@ -201,12 +208,8 @@ func (m *Image) Copy(
 	// +optional
 	registryPassword *core.Secret,
 ) error {
-	ctr, err := m.crane(ctx, release.RegistryHost(target), registryUsername, registryPassword,
-		core.ContainerWithExecOpts{}, "copy", source, target)
+	_, err := m.crane(ctx, release.RegistryHost(target), registryUsername, registryPassword, "copy", source, target)
 	if err != nil {
-		return err
-	}
-	if _, err := ctr.Sync(ctx); err != nil {
 		return fmt.Errorf("copy %s to %s: %w", source, target, err)
 	}
 	return nil
@@ -245,31 +248,14 @@ func (m *Image) IsCurrent(
 		return false, err
 	}
 
-	ctr, err := m.crane(ctx, release.RegistryHost(ref), registryUsername, registryPassword,
-		core.ContainerWithExecOpts{Expect: core.ReturnTypeAny},
+	config, err := m.crane(ctx, release.RegistryHost(ref), registryUsername, registryPassword,
 		"config", "--platform", string(platform), ref)
 	if err != nil {
-		return false, err
-	}
-
-	code, err := ctr.ExitCode(ctx)
-	if err != nil {
-		return false, fmt.Errorf("run crane: %w", err)
-	}
-	if code != 0 {
-		stderr, err := ctr.Stderr(ctx)
-		if err != nil {
-			return false, fmt.Errorf("read crane output: %w", err)
-		}
-		if strings.Contains(stderr, "MANIFEST_UNKNOWN") || strings.Contains(stderr, "NAME_UNKNOWN") {
+		if errors.Is(err, errCrane) &&
+			(strings.Contains(err.Error(), "MANIFEST_UNKNOWN") || strings.Contains(err.Error(), "NAME_UNKNOWN")) {
 			return false, nil
 		}
-		return false, fmt.Errorf("%w %s: %s", ErrReadPublished, ref, strings.TrimSpace(stderr))
-	}
-
-	config, err := ctr.Stdout(ctx)
-	if err != nil {
-		return false, fmt.Errorf("read crane output: %w", err)
+		return false, fmt.Errorf("%w %s: %w", ErrReadPublished, ref, err)
 	}
 	var published struct {
 		Config struct {
@@ -280,31 +266,6 @@ func (m *Image) IsCurrent(
 		return false, fmt.Errorf("parse image config: %w", err)
 	}
 	return published.Config.Labels[definitionLabel] == hash, nil
-}
-
-// crane returns a container that ran a crane command with access to the registry
-// at host.
-func (m *Image) crane(
-	ctx context.Context,
-	host, username string,
-	password *core.Secret,
-	opts core.ContainerWithExecOpts,
-	args ...string,
-) (*core.Container, error) {
-	ctr, err := withRegistryConfig(ctx, core.NewContainer().From(craneImage), host, username, password)
-	if err != nil {
-		return nil, err
-	}
-	if m.RegistryService != nil {
-		hostname, _, _ := strings.Cut(host, ":")
-		ctr = ctr.WithServiceBinding(hostname, m.RegistryService)
-		args = append(args, "--insecure")
-	}
-	return ctr.
-		// The cache key of a command does not cover the contents of the
-		// registry, so each command needs a key of its own.
-		WithEnvVariable("CACHE_BUSTER", time.Now().String()).
-		WithExec(append([]string{"crane"}, args...), opts), nil
 }
 
 // hashDefinition returns the hash of the files that define an image.
@@ -325,6 +286,85 @@ func hashDefinition(ctx context.Context, definition *core.Directory) (string, er
 		}
 	}
 	return release.HashFiles(files), nil
+}
+
+// ---------------------------------------------------------------------------
+// Registry access
+// ---------------------------------------------------------------------------
+
+// Platforms returns the platforms of a multi-platform image, such as
+// "linux/amd64". It leaves out the variant of each platform, such as "v8". The
+// list is empty when the image does not have an index of platforms. Platforms
+// sends one request, so it uses less of a rate limit than a pull does.
+//
+// +cache="never"
+func (m *Image) Platforms(
+	ctx context.Context,
+	// Image with its registry host, such as "docker.io/library/debian:13-slim".
+	ref string,
+	// Registry username.
+	// +optional
+	registryUsername string,
+	// Registry password.
+	// +optional
+	registryPassword *core.Secret,
+) ([]string, error) {
+	out, err := m.crane(ctx, release.RegistryHost(ref), registryUsername, registryPassword, "manifest", ref)
+	if err != nil {
+		return nil, fmt.Errorf("read manifest of %s: %w", ref, err)
+	}
+	platforms, err := release.IndexPlatforms([]byte(out))
+	if err != nil {
+		return nil, fmt.Errorf("parse manifest of %s: %w", ref, err)
+	}
+	return platforms, nil
+}
+
+// crane runs a crane command with access to the registry at host, and it
+// returns the standard output of the command. It runs the command again after a
+// delay when a registry reports a rate limit.
+func (m *Image) crane(
+	ctx context.Context,
+	host, username string,
+	password *core.Secret,
+	args ...string,
+) (string, error) {
+	ctr, err := withRegistryConfig(ctx, core.NewContainer().From(craneImage), host, username, password)
+	if err != nil {
+		return "", err
+	}
+	args = append([]string{"crane"}, args...)
+	if m.RegistryService != nil {
+		hostname, _, _ := strings.Cut(host, ":")
+		ctr = ctr.WithServiceBinding(hostname, m.RegistryService)
+		args = append(args, "--insecure")
+	}
+
+	var out string
+	err = release.Retry(ctx, retryDelays, func() error {
+		run := ctr.
+			// The cache key of a command does not cover the contents of the
+			// registry, so each attempt needs a key of its own.
+			WithEnvVariable("CACHE_BUSTER", time.Now().String()).
+			WithExec(args, core.ContainerWithExecOpts{Expect: core.ReturnTypeAny})
+		code, err := run.ExitCode(ctx)
+		if err != nil {
+			return fmt.Errorf("run crane: %w", err)
+		}
+		if code != 0 {
+			stderr, err := run.Stderr(ctx)
+			if err != nil {
+				return fmt.Errorf("read crane output: %w", err)
+			}
+			return fmt.Errorf("%w: %s", errCrane, strings.TrimSpace(stderr))
+		}
+		out, err = run.Stdout(ctx)
+		if err != nil {
+			return fmt.Errorf("read crane output: %w", err)
+		}
+		return nil
+	})
+	return out, err
 }
 
 // ---------------------------------------------------------------------------
