@@ -10,7 +10,7 @@ import (
 )
 
 // Image publishes container images. Create instances with [New].
-type Image struct { // image (../../main.go:46:6)
+type Image struct { // image (../../main.go:52:6)
 	query *querybuilder.Selection
 	// refetchID is set when this object is built through a field marked
 	// @reevaluate: it fetches its ID on every use, so each use evaluates that
@@ -39,17 +39,18 @@ type ImageCopyOpts struct {
 	//
 	// Username for the registry of target.
 	//
-	RegistryUsername string // image (../../main.go:199:2)
+	RegistryUsername string // image (../../main.go:206:2)
 	//
 	// Password for the registry of target.
 	//
-	RegistryPassword *Secret // image (../../main.go:202:2)
+	RegistryPassword *Secret // image (../../main.go:209:2)
 }
 
 // Copy copies an image to another repository, such as a mirror of an upstream
 // image. The copy keeps the digest and every platform of the source image. Copy
-// does not sign the image.
-func (r *Image) Copy(ctx context.Context, source string, target string, opts ...ImageCopyOpts) error { // image (../../main.go:190:1)
+// does not sign the image. It tries again after a delay when a registry reports
+// a rate limit.
+func (r *Image) Copy(ctx context.Context, source string, target string, opts ...ImageCopyOpts) error { // image (../../main.go:197:1)
 	if r.copy_ != nil {
 		return nil
 	}
@@ -72,7 +73,7 @@ func (r *Image) Copy(ctx context.Context, source string, target string, opts ...
 
 // DeduplicateDigests returns the first reference to each sha256 digest. It
 // drops each reference that does not have a digest.
-func (r *Image) DeduplicateDigests(ctx context.Context, refs []string) ([]string, error) { // image (../../main.go:417:1)
+func (r *Image) DeduplicateDigests(ctx context.Context, refs []string) ([]string, error) { // image (../../main.go:457:1)
 	q := r.query.Select("deduplicateDigests")
 	q = q.Arg("refs", refs)
 
@@ -85,7 +86,7 @@ func (r *Image) DeduplicateDigests(ctx context.Context, refs []string) ([]string
 // FormatDigestChecksums converts image references to the lines that the
 // subject-checksums input of actions/attest-build-provenance reads. Each digest
 // yields one "hex  registry/image" line.
-func (r *Image) FormatDigestChecksums(ctx context.Context, refs []string) (string, error) { // image (../../main.go:427:1)
+func (r *Image) FormatDigestChecksums(ctx context.Context, refs []string) (string, error) { // image (../../main.go:467:1)
 	if r.formatDigestChecksums != nil {
 		return *r.formatDigestChecksums, nil
 	}
@@ -160,22 +161,22 @@ type ImageIsCurrentOpts struct {
 	//
 	//
 	// Default: "linux/amd64"
-	Platform Platform // image (../../main.go:235:2)
+	Platform Platform // image (../../main.go:238:2)
 	//
 	// Registry username.
 	//
-	RegistryUsername string // image (../../main.go:238:2)
+	RegistryUsername string // image (../../main.go:241:2)
 	//
 	// Registry password.
 	//
-	RegistryPassword *Secret // image (../../main.go:241:2)
+	RegistryPassword *Secret // image (../../main.go:244:2)
 }
 
 // IsCurrent reports whether [Image.Publish] published an image from the same
 // definition. It returns false when the registry does not hold the image. It
 // compares only the definition, so it does not detect a new version of a base
 // image or a package that the definition does not pin.
-func (r *Image) IsCurrent(ctx context.Context, ref string, definition *Directory, opts ...ImageIsCurrentOpts) (bool, error) { // image (../../main.go:225:1)
+func (r *Image) IsCurrent(ctx context.Context, ref string, definition *Directory, opts ...ImageIsCurrentOpts) (bool, error) { // image (../../main.go:228:1)
 	assertNotNil("definition", definition)
 	if r.isCurrent != nil {
 		return *r.isCurrent, nil
@@ -206,7 +207,7 @@ func (r *Image) IsCurrent(ctx context.Context, ref string, definition *Directory
 
 // IsPrerelease reports whether a version has a pre-release identifier, such as
 // "v1.0.0-rc.1".
-func (r *Image) IsPrerelease(ctx context.Context, version string) (bool, error) { // image (../../main.go:394:1)
+func (r *Image) IsPrerelease(ctx context.Context, version string) (bool, error) { // image (../../main.go:434:1)
 	if r.isPrerelease != nil {
 		return *r.isPrerelease, nil
 	}
@@ -219,30 +220,66 @@ func (r *Image) IsPrerelease(ctx context.Context, version string) (bool, error) 
 	return response, q.Execute(ctx)
 }
 
+// ImagePlatformsOpts contains options for Image.Platforms
+type ImagePlatformsOpts struct {
+	//
+	// Registry username.
+	//
+	RegistryUsername string // image (../../main.go:307:2)
+	//
+	// Registry password.
+	//
+	RegistryPassword *Secret // image (../../main.go:310:2)
+}
+
+// Platforms returns the platforms of a multi-platform image, such as
+// "linux/amd64". It leaves out the variant of each platform, such as "v8". The
+// list is empty when the image does not have an index of platforms. Platforms
+// sends one request, so it uses less of a rate limit than a pull does.
+func (r *Image) Platforms(ctx context.Context, ref string, opts ...ImagePlatformsOpts) ([]string, error) { // image (../../main.go:301:1)
+	q := r.query.Select("platforms")
+	for i := len(opts) - 1; i >= 0; i-- {
+		// `registryUsername` optional argument
+		if !querybuilder.IsZeroValue(opts[i].RegistryUsername) {
+			q = q.Arg("registryUsername", opts[i].RegistryUsername)
+		}
+		// `registryPassword` optional argument
+		if !querybuilder.IsZeroValue(opts[i].RegistryPassword) {
+			q = q.Arg("registryPassword", opts[i].RegistryPassword)
+		}
+	}
+	q = q.Arg("ref", ref)
+
+	var response []string
+
+	q = q.Bind(&response)
+	return response, q.Execute(ctx)
+}
+
 // ImagePublishOpts contains options for Image.Publish
 type ImagePublishOpts struct {
 	//
 	// Source directory of the Dagger module that builds the image. Publish
 	// records its hash in a label of the image, which is-current reads.
 	//
-	Definition *Directory // image (../../main.go:85:2)
+	Definition *Directory // image (../../main.go:91:2)
 	//
 	// Registry username.
 	//
-	RegistryUsername string // image (../../main.go:88:2)
+	RegistryUsername string // image (../../main.go:94:2)
 	//
 	// Registry password.
 	//
-	RegistryPassword *Secret // image (../../main.go:91:2)
+	RegistryPassword *Secret // image (../../main.go:97:2)
 	//
 	// OIDC token request URL (ACTIONS_ID_TOKEN_REQUEST_URL in GitHub Actions).
 	//
-	OidcRequestURL string // image (../../main.go:94:2)
+	OidcRequestURL string // image (../../main.go:100:2)
 	//
 	// Bearer token of the OIDC request (ACTIONS_ID_TOKEN_REQUEST_TOKEN in
 	// GitHub Actions). Publish does not sign the image without it.
 	//
-	OidcRequestToken *Secret // image (../../main.go:98:2)
+	OidcRequestToken *Secret // image (../../main.go:104:2)
 }
 
 // Publish pushes the platform variants as one image under each tag. It returns
@@ -252,7 +289,7 @@ type ImagePublishOpts struct {
 // oidcRequestToken. It then moves the other tags. So when a push of the first
 // tag or a signature fails, the other tags still name the previous image. Pass
 // the exact version first, as [Image.VersionTags] returns it.
-func (r *Image) Publish(ctx context.Context, repository string, tags []string, variants []*Container, opts ...ImagePublishOpts) ([]string, error) { // image (../../main.go:74:1)
+func (r *Image) Publish(ctx context.Context, repository string, tags []string, variants []*Container, opts ...ImagePublishOpts) ([]string, error) { // image (../../main.go:80:1)
 	q := r.query.Select("publish")
 	for i := len(opts) - 1; i >= 0; i-- {
 		// `definition` optional argument
@@ -288,7 +325,7 @@ func (r *Image) Publish(ctx context.Context, repository string, tags []string, v
 
 // RegistryHost returns the host and the optional port of an image repository.
 // For example, "ghcr.io/acme/app" yields "ghcr.io".
-func (r *Image) RegistryHost(ctx context.Context, repository string) (string, error) { // image (../../main.go:436:1)
+func (r *Image) RegistryHost(ctx context.Context, repository string) (string, error) { // image (../../main.go:476:1)
 	if r.registryHost != nil {
 		return *r.registryHost, nil
 	}
@@ -308,13 +345,13 @@ type ImageVersionTagsOpts struct {
 	//
 	//
 	// Default: "latest"
-	Rolling string // image (../../main.go:410:2)
+	Rolling string // image (../../main.go:450:2)
 }
 
 // VersionTags returns the image tags of a version, with the exact version
 // first. For example, "v1.2.3" yields "v1.2.3", "v1.2", "v1", and "latest". A
 // pre-release version yields only the exact version.
-func (r *Image) VersionTags(ctx context.Context, version string, opts ...ImageVersionTagsOpts) ([]string, error) { // image (../../main.go:404:1)
+func (r *Image) VersionTags(ctx context.Context, version string, opts ...ImageVersionTagsOpts) ([]string, error) { // image (../../main.go:444:1)
 	q := r.query.Select("versionTags")
 	for i := len(opts) - 1; i >= 0; i-- {
 		// `rolling` optional argument
@@ -335,45 +372,45 @@ type ImageWithMetadataOpts struct {
 	//
 	// Name of the image.
 	//
-	Title string // image (../../main.go:341:2)
+	Title string // image (../../main.go:381:2)
 	//
 	// Summary of what the image holds.
 	//
-	Description string // image (../../main.go:344:2)
+	Description string // image (../../main.go:384:2)
 	//
 	// URL of the source repository. GitHub Packages links the image to it.
 	//
-	Source string // image (../../main.go:347:2)
+	Source string // image (../../main.go:387:2)
 	//
 	// URL of the page that describes the image.
 	//
-	URL string // image (../../main.go:350:2)
+	URL string // image (../../main.go:390:2)
 	//
 	// Image version, such as "v1.2.3".
 	//
-	Version string // image (../../main.go:353:2)
+	Version string // image (../../main.go:393:2)
 	//
 	// Git commit that the image is built from.
 	//
-	Revision string // image (../../main.go:356:2)
+	Revision string // image (../../main.go:396:2)
 	//
 	// Build time in the format of RFC 3339. Each new value changes the digest of
 	// the image.
 	//
-	Created string // image (../../main.go:360:2)
+	Created string // image (../../main.go:400:2)
 	//
 	// Person or organization that distributes the image.
 	//
-	Vendor string // image (../../main.go:363:2)
+	Vendor string // image (../../main.go:403:2)
 	//
 	// SPDX license expression, such as "Apache-2.0".
 	//
-	Licenses string // image (../../main.go:366:2)
+	Licenses string // image (../../main.go:406:2)
 }
 
 // WithMetadata sets the OCI metadata of an image as labels and as annotations.
 // It skips each argument that the caller leaves empty.
-func (r *Image) WithMetadata(ctr *Container, opts ...ImageWithMetadataOpts) *Container { // image (../../main.go:336:1)
+func (r *Image) WithMetadata(ctr *Container, opts ...ImageWithMetadataOpts) *Container { // image (../../main.go:376:1)
 	assertNotNil("ctr", ctr)
 	q := r.query.Select("withMetadata")
 	for i := len(opts) - 1; i >= 0; i-- {
@@ -431,11 +468,11 @@ type ImageOpts struct {
 	// Plain HTTP registry service that serves the host of each repository, such
 	// as a local registry in a test.
 	//
-	RegistryService *Service // image (../../main.go:56:2)
+	RegistryService *Service // image (../../main.go:62:2)
 }
 
 // New creates an [Image] module.
-func (r *Query) Image(opts ...ImageOpts) *Image { // image (../../main.go:52:1)
+func (r *Query) Image(opts ...ImageOpts) *Image { // image (../../main.go:58:1)
 	q := r.query.Select("image")
 	for i := len(opts) - 1; i >= 0; i-- {
 		// `registryService` optional argument

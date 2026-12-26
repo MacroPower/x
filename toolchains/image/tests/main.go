@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"dagger.io/dagger/core"
+	"golang.org/x/sync/errgroup"
 
 	"dagger/tests/internal/dagger/clients/image"
 )
@@ -35,7 +36,8 @@ var errUnexpected = errors.New("unexpected result")
 // Tests exercises the image toolchain.
 type Tests struct{}
 
-// All runs every test in sequence and reports the first failure.
+// All runs every test and reports the first failure. The tests run at the same
+// time, because each one publishes to repositories of its own.
 func (t *Tests) All(ctx context.Context) error {
 	// The registry loses its images when the service stops, so the service
 	// runs until the last read.
@@ -60,12 +62,16 @@ func (t *Tests) All(ctx context.Context) error {
 		{"copy", testCopy},
 		{"login", testLogin},
 	}
+	g, gCtx := errgroup.WithContext(ctx)
 	for _, tc := range cases {
-		if err := tc.fn(ctx, module, service); err != nil {
-			return fmt.Errorf("%s: %w", tc.name, err)
-		}
+		g.Go(func() error {
+			if err := tc.fn(gCtx, module, service); err != nil {
+				return fmt.Errorf("%s: %w", tc.name, err)
+			}
+			return nil
+		})
 	}
-	return nil
+	return g.Wait()
 }
 
 // testVersionTags verifies the default and the override of the rolling tag. The
@@ -208,7 +214,7 @@ func testFailedSignature(ctx context.Context, module *image.Image, service *core
 }
 
 // testCopy copies an upstream image and verifies that the copy has the same
-// digest.
+// digest and lists its platforms.
 func testCopy(ctx context.Context, module *image.Image, service *core.Service) error {
 	target := registry + "/mirror/registry:3"
 	if err := module.Copy(ctx, registryImage, target); err != nil {
@@ -224,6 +230,16 @@ func testCopy(ctx context.Context, module *image.Image, service *core.Service) e
 	}
 	if got != want {
 		return fmt.Errorf("%w: digest %s, want %s", errUnexpected, got, want)
+	}
+
+	platforms, err := module.Platforms(ctx, target)
+	if err != nil {
+		return err
+	}
+	for _, platform := range []string{"linux/amd64", "linux/arm64"} {
+		if !slices.Contains(platforms, platform) {
+			return fmt.Errorf("%w: platforms %v do not contain %s", errUnexpected, platforms, platform)
+		}
 	}
 	return nil
 }

@@ -114,6 +114,42 @@ func TestFormatDigestChecksums(t *testing.T) {
 	}
 }
 
+func TestIndexPlatforms(t *testing.T) {
+	t.Parallel()
+
+	tcs := map[string]struct {
+		manifest string
+		want     []string
+		err      bool
+	}{
+		"index": {
+			manifest: `{"manifests": [
+				{"platform": {"os": "linux", "architecture": "amd64"}},
+				{"platform": {"os": "unknown", "architecture": "unknown"}},
+				{"platform": {"os": "linux", "architecture": "arm", "variant": "v6"}},
+				{"platform": {"os": "linux", "architecture": "arm", "variant": "v7"}},
+				{"platform": {"os": "linux", "architecture": "arm64", "variant": "v8"}}
+			]}`,
+			want: []string{"linux/amd64", "linux/arm", "linux/arm64"},
+		},
+		"single platform": {manifest: `{"config": {}, "layers": []}`, want: []string{}},
+		"not JSON":        {manifest: "not found", err: true},
+	}
+	for name, tc := range tcs {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			got, err := release.IndexPlatforms([]byte(tc.manifest))
+			if (err != nil) != tc.err {
+				t.Fatalf("IndexPlatforms() error = %v, want error %t", err, tc.err)
+			}
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("IndexPlatforms() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestRegistryHost(t *testing.T) {
 	t.Parallel()
 

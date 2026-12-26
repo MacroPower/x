@@ -38,8 +38,10 @@ referenced remotely as `github.com/MacroPower/x/toolchains/<module>@<ref>`.
   order. `is-current` compares the source directory of an image with the
   `definition` that `publish` recorded in a label, so a pipeline can skip an
   unchanged image. `copy` copies an image to another repository and keeps its
-  digest, so a project can mirror upstream images. `with-metadata` sets the OCI
-  labels and annotations.
+  digest, so a project can mirror upstream images. `platforms` lists the
+  platforms of an image in one request. `is-current`, `copy`, and `platforms`
+  try again after a delay when a registry reports a rate limit. `with-metadata`
+  sets the OCI labels and annotations.
   `format-digest-checksums` returns the input of
   `actions/attest-build-provenance`. The logic of the tag and digest helpers is
   in the `release` subpackage, which has plain `go test` unit tests. The `tests/`
