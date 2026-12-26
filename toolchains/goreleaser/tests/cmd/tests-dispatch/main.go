@@ -48,8 +48,6 @@ var functions = []functionSpec{
 	{Name: "all", Receiver: "Tests", FnName: "All", Args: map[string]argumentSpec{}},
 	{Name: "checkInvalid", Receiver: "Tests", FnName: "CheckInvalid", Args: map[string]argumentSpec{}},
 	{Name: "checkValid", Receiver: "Tests", FnName: "CheckValid", Args: map[string]argumentSpec{}},
-	{Name: "signKeylessNoOp", Receiver: "Tests", FnName: "SignKeylessNoOp", Args: map[string]argumentSpec{}},
-	{Name: "versionTags", Receiver: "Tests", FnName: "VersionTags", Args: map[string]argumentSpec{}},
 	{Name: "withCosignInstalls", Receiver: "Tests", FnName: "WithCosignInstalls", Args: map[string]argumentSpec{}},
 	{Name: "withSyftInstalls", Receiver: "Tests", FnName: "WithSyftInstalls", Args: map[string]argumentSpec{}},
 }

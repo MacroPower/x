@@ -14,7 +14,7 @@ source = "dagger.io/sdk/go"
 module = "go-sdk"
 
 [sdks.go.scopes.ci]
-clients = ["./toolchains/devbox", "./toolchains/goreleaser", "./toolchains/security", "./toolchains/zizmor"]
+clients = ["./toolchains/devbox", "./toolchains/goreleaser", "./toolchains/image", "./toolchains/security", "./toolchains/zizmor"]
 is-module = true
 
 [sdks.go.scopes."toolchains/devbox"]

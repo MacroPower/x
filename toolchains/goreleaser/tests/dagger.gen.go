@@ -95,20 +95,6 @@ func DaggerDispatch(ctx context.Context, parentJSON []byte, parentName string, f
 				panic(fmt.Errorf("%s: %w", "failed to unmarshal parent object", err))
 			}
 			return nil, (*Tests).CheckValid(&parent, ctx)
-		case "SignKeylessNoOp":
-			var parent Tests
-			err = json.Unmarshal(parentJSON, &parent)
-			if err != nil {
-				panic(fmt.Errorf("%s: %w", "failed to unmarshal parent object", err))
-			}
-			return nil, (*Tests).SignKeylessNoOp(&parent, ctx)
-		case "VersionTags":
-			var parent Tests
-			err = json.Unmarshal(parentJSON, &parent)
-			if err != nil {
-				panic(fmt.Errorf("%s: %w", "failed to unmarshal parent object", err))
-			}
-			return nil, (*Tests).VersionTags(&parent, ctx)
 		case "WithCosignInstalls":
 			var parent Tests
 			err = json.Unmarshal(parentJSON, &parent)

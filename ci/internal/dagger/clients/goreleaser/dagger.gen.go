@@ -23,7 +23,6 @@ type ID = core.ID
 type Node = core.Node
 type NodeClient = core.NodeClient
 type Platform = core.Platform
-type Secret = core.Secret
 type Void = core.Void
 type Workspace = core.Workspace
 

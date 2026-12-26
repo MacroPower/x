@@ -8,7 +8,7 @@
 // Three gates instead compose a sibling toolchain directly because their tools
 // are not on the devbox PATH: LintActions runs the zizmor toolchain, Security
 // runs the security toolchain (Trivy), and the release functions in release.go
-// run the goreleaser toolchain.
+// run the goreleaser and image toolchains.
 // Renovate-config validation stays self-contained here (a pinned
 // renovate-config-validator in a Node container) because it is the one check
 // neither devbox nor a shared toolchain provides.
@@ -23,6 +23,7 @@ import (
 
 	"dagger/ci/internal/dagger/clients/devbox"
 	"dagger/ci/internal/dagger/clients/goreleaser"
+	"dagger/ci/internal/dagger/clients/image"
 	"dagger/ci/internal/dagger/clients/security"
 	"dagger/ci/internal/dagger/clients/zizmor"
 )
@@ -65,9 +66,12 @@ type Ci struct {
 	// Devbox toolchain instance the task-based checks run inside.
 	Devbox *devbox.Devbox // +private
 	// Goreleaser toolchain used to build, validate, and release the monorepo's
-	// binary packages, including its folded-in cosign signing and syft SBOM
-	// helpers (see release.go).
+	// binary packages. It also installs cosign and syft for GoReleaser (see
+	// release.go).
 	Goreleaser *goreleaser.Goreleaser // +private
+	// Image toolchain used to describe, publish, and sign the container images
+	// of the packages (see release.go).
+	Image *image.Image // +private
 	// Scanner is the security toolchain (Trivy) backing [Ci.Security]. Named
 	// Scanner rather than Security to avoid colliding with that method.
 	Scanner *security.Security // +private
@@ -93,6 +97,7 @@ func New(
 			Version:   goreleaserVersion,
 			RemoteURL: repoRemoteURL,
 		}),
+		Image: image.New(),
 		Scanner: security.New(security.SecurityOpts{
 			Source:         source.Filter(core.DirectoryFilterOpts{Exclude: scanExclude}),
 			CacheNamespace: cacheNamespace + ":security",

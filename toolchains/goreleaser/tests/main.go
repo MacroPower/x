@@ -1,14 +1,13 @@
 // Package tests implements fixture-based tests for the goreleaser toolchain
-// module. The pure tag/digest helpers have fast unit tests in the module's
-// release subpackage; these exercise the engine-backed Check against a
-// synthetic fixture.
+// module. The architecture lookup has fast unit tests in the module's release
+// subpackage; these exercise the engine-backed functions against a synthetic
+// fixture.
 package tests
 
 import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 
 	"dagger.io/dagger/core"
 
@@ -31,10 +30,8 @@ func (t *Tests) All(ctx context.Context) error {
 	}{
 		{"check-valid", t.CheckValid},
 		{"check-invalid", t.CheckInvalid},
-		{"version-tags", t.VersionTags},
 		{"with-cosign-installs", t.WithCosignInstalls},
 		{"with-syft-installs", t.WithSyftInstalls},
-		{"sign-keyless-no-op", t.SignKeylessNoOp},
 	}
 	for _, tc := range cases {
 		if err := tc.fn(ctx); err != nil {
@@ -73,19 +70,6 @@ func (t *Tests) CheckInvalid(ctx context.Context) error {
 	return nil
 }
 
-// VersionTags exercises the pure tag helper through the module API.
-func (t *Tests) VersionTags(ctx context.Context) error {
-	got, err := goreleaser.New(goreleaser.GoreleaserOpts{Source: t.fixture()}).VersionTags(ctx, "v1.2.3")
-	if err != nil {
-		return err
-	}
-	want := []string{"latest", "v1.2.3", "v1", "v1.2"}
-	if !slices.Equal(got, want) {
-		return fmt.Errorf("VersionTags = %v, want %v", got, want)
-	}
-	return nil
-}
-
 // debianImage is a neutral base used to verify the installed cosign and syft
 // binaries are runnable outside their own images.
 const debianImage = "public.ecr.aws/docker/library/debian:13-slim"
@@ -108,18 +92,6 @@ func (t *Tests) WithSyftInstalls(ctx context.Context) error {
 		WithExec([]string{"syft", "version"}).
 		Sync(ctx)
 	return err
-}
-
-// SignKeylessNoOp verifies SignKeyless short-circuits to nil when there are no
-// digests to sign (so a release with nothing to sign does not invoke cosign or
-// require credentials), confirming the function is wired and callable.
-func (t *Tests) SignKeylessNoOp(ctx context.Context) error {
-	secret := core.SetSecret("goreleaser-test-oidc", "unused")
-	if err := goreleaser.New(goreleaser.GoreleaserOpts{Source: t.fixture()}).
-		SignKeyless(ctx, []string{}, "", secret); err != nil {
-		return fmt.Errorf("SignKeyless([]) = %w, want nil", err)
-	}
-	return nil
 }
 
 // checkError runs a check of another module and returns the failure of the

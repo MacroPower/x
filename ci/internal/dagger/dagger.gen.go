@@ -18,7 +18,6 @@ import (
 type Check = core.Check
 type Container = core.Container
 type ContainerOpts = core.ContainerOpts
-type ContainerPublishOpts = core.ContainerPublishOpts
 type ContainerWithMountedCacheOpts = core.ContainerWithMountedCacheOpts
 type Directory = core.Directory
 type DirectoryFilterOpts = core.DirectoryFilterOpts

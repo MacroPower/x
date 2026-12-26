@@ -24,12 +24,12 @@ type Entrypoint implements ModuleEntrypoint {
   }
 
   pub description: String! {
-    "CI functions specific to the x repository. Most quality gates are Taskfile\ntargets that call local tools (go, golangci-lint, prettier) provided by\ndevbox. These functions run those same tasks inside the project's devbox\nenvironment via the devbox toolchain, so CI reproduces exactly what\ndevelopers run locally: local skips the container for speed, CI keeps it for\nreproducibility.\n\nThree gates instead compose a sibling toolchain directly because their tools\nare not on the devbox PATH: LintActions runs the zizmor toolchain, Security\nruns the security toolchain (Trivy), and the release functions in release.go\nrun the goreleaser toolchain.\nRenovate-config validation stays self-contained here (a pinned\nrenovate-config-validator in a Node container) because it is the one check\nneither devbox nor a shared toolchain provides."
+    "CI functions specific to the x repository. Most quality gates are Taskfile\ntargets that call local tools (go, golangci-lint, prettier) provided by\ndevbox. These functions run those same tasks inside the project's devbox\nenvironment via the devbox toolchain, so CI reproduces exactly what\ndevelopers run locally: local skips the container for speed, CI keeps it for\nreproducibility.\n\nThree gates instead compose a sibling toolchain directly because their tools\nare not on the devbox PATH: LintActions runs the zizmor toolchain, Security\nruns the security toolchain (Trivy), and the release functions in release.go\nrun the goreleaser and image toolchains.\nRenovate-config validation stays self-contained here (a pinned\nrenovate-config-validator in a Node container) because it is the one check\nneither devbox nor a shared toolchain provides."
   }
 
   pub types: [TypeDef!]! {
     [
-      typeDef.withObject("Ci", description: "Ci provides CI functions for the x repository. Create instances with [New].", sourceMap: sourceMap("main.go", 62, 6))
+      typeDef.withObject("Ci", description: "Ci provides CI functions for the x repository. Create instances with [New].", sourceMap: sourceMap("main.go", 63, 6))
         .withFunction(
           function("Build", typeDef.withObject("Directory"))
             .withDescription("Build runs GoReleaser in snapshot mode, cross-compiling the given package for\nall targets and producing archives and checksums. Docker, signing, and SBOM\nsteps are skipped (snapshot builds do not publish). Returns the dist/\ndirectory.")
@@ -44,13 +44,13 @@ type Entrypoint implements ModuleEntrypoint {
         .withFunction(
           function("Lint", typeDef.withKind(TypeDefKind.VOID_KIND).withOptional(true))
             .withDescription("Lint runs the lint gate (golangci-lint, go mod tidy check, prettier) inside\nthe devbox environment, mirroring `task lint`.")
-            .withSourceMap(sourceMap("main.go", 140, 1))
+            .withSourceMap(sourceMap("main.go", 145, 1))
             .withCheck
         )
         .withFunction(
           function("LintActions", typeDef.withKind(TypeDefKind.VOID_KIND).withOptional(true))
             .withDescription("LintActions lints the GitHub Actions workflows for security issues by\ncomposing the zizmor toolchain directly, the way Security composes the\nsecurity toolchain. zizmor is not on the devbox PATH, so this gate does not\nrun through devbox. It pins .github/zizmor.yaml as the config path rather than\nrelying on zizmor's auto-discovery.")
-            .withSourceMap(sourceMap("main.go", 186, 1))
+            .withSourceMap(sourceMap("main.go", 191, 1))
             .withCheck
         )
         .withFunction(
@@ -62,7 +62,7 @@ type Entrypoint implements ModuleEntrypoint {
         .withFunction(
           function("LintRenovate", typeDef.withKind(TypeDefKind.VOID_KIND).withOptional(true))
             .withDescription("LintRenovate validates the Renovate configuration with\nrenovate-config-validator, installed at a pinned version in a Node container\nso the check is self-contained and Renovate can bump its own validator\nversion. It is the one check that composes neither devbox nor a shared\ntoolchain.")
-            .withSourceMap(sourceMap("main.go", 223, 1))
+            .withSourceMap(sourceMap("main.go", 228, 1))
             .withCheck
         )
         .withFunction(
@@ -85,7 +85,7 @@ type Entrypoint implements ModuleEntrypoint {
         .withFunction(
           function("Security", typeDef.withKind(TypeDefKind.VOID_KIND).withOptional(true))
             .withDescription("Security scans source dependencies for known vulnerabilities by composing the\nsecurity toolchain (Trivy) directly, the way the release functions compose\nthe goreleaser toolchain. The scan covers the project source without the\nDagger modules in ci and toolchains, which only drive CI (see scanExclude).")
-            .withSourceMap(sourceMap("main.go", 166, 1))
+            .withSourceMap(sourceMap("main.go", 171, 1))
             .withCheck
         )
         .withFunction(
@@ -97,31 +97,31 @@ type Entrypoint implements ModuleEntrypoint {
         .withFunction(
           function("SecuritySourceSarif", typeDef.withObject("File"))
             .withDescription("SecuritySourceSarif scans source dependencies for known vulnerabilities and\nreturns the results as a SARIF file for upload to GitHub Code Scanning. Unlike\n[Ci.Security], it does not gate on findings: SARIF capture must produce the\nfile even when vulnerabilities are present, so they can be published to the\nSecurity tab. It scans the same source as the gate.")
-            .withSourceMap(sourceMap("main.go", 175, 1))
+            .withSourceMap(sourceMap("main.go", 180, 1))
         )
         .withFunction(
           function("Test", typeDef.withKind(TypeDefKind.VOID_KIND).withOptional(true))
             .withDescription("Test runs the workspace unit tests with the race detector inside the devbox\nenvironment, mirroring `task go:test`.")
-            .withSourceMap(sourceMap("main.go", 148, 1))
+            .withSourceMap(sourceMap("main.go", 153, 1))
             .withCheck
         )
         .withFunction(
           function("TestCoverage", typeDef.withObject("File"))
             .withDescription("TestCoverage runs all tests with coverage profiling inside the devbox\nenvironment (mirroring `task go:test:cover`) and returns the coverage\nprofile file.")
-            .withSourceMap(sourceMap("main.go", 210, 1))
+            .withSourceMap(sourceMap("main.go", 215, 1))
         )
         .withFunction(
           function("TestIntegration", typeDef.withKind(TypeDefKind.VOID_KIND).withOptional(true))
             .withDescription("TestIntegration runs the workspace integration tests with the race detector\ninside the devbox environment, mirroring `task go:test:integration`.")
-            .withSourceMap(sourceMap("main.go", 156, 1))
+            .withSourceMap(sourceMap("main.go", 161, 1))
             .withCheck
         )
-        .withField("Source", typeDef.withObject("Directory"), description: "Project source directory.", sourceMap: sourceMap("main.go", 64, 2))
+        .withField("Source", typeDef.withObject("Directory"), description: "Project source directory.", sourceMap: sourceMap("main.go", 65, 2))
         .withConstructor(
           function("", typeDef.withObject("Ci"))
             .withDescription("New creates an [Ci] module with the given project source directory.")
-            .withSourceMap(sourceMap("main.go", 79, 1))
-            .withArg("source", typeDef.withObject("Directory").withOptional(true), description: "Project source directory.", defaultPath: "/", ignore: [".git", ".claude", ".worktrees", ".devbox", ".task", ".test", ".tmp", "dist", "toolchains"], sourceMap: sourceMap("main.go", 83, 2))
+            .withSourceMap(sourceMap("main.go", 83, 1))
+            .withArg("source", typeDef.withObject("Directory").withOptional(true), description: "Project source directory.", defaultPath: "/", ignore: [".git", ".claude", ".worktrees", ".devbox", ".task", ".test", ".tmp", "dist", "toolchains"], sourceMap: sourceMap("main.go", 87, 2))
         )
     ]
   }
