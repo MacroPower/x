@@ -201,9 +201,12 @@ func (m *Image) Copy(
 	// +optional
 	registryPassword *core.Secret,
 ) error {
-	_, err := m.crane(release.RegistryHost(target), registryUsername, registryPassword,
-		core.ContainerWithExecOpts{}, "copy", source, target).Sync(ctx)
+	ctr, err := m.crane(ctx, release.RegistryHost(target), registryUsername, registryPassword,
+		core.ContainerWithExecOpts{}, "copy", source, target)
 	if err != nil {
+		return err
+	}
+	if _, err := ctr.Sync(ctx); err != nil {
 		return fmt.Errorf("copy %s to %s: %w", source, target, err)
 	}
 	return nil
@@ -242,9 +245,12 @@ func (m *Image) IsCurrent(
 		return false, err
 	}
 
-	ctr := m.crane(release.RegistryHost(ref), registryUsername, registryPassword,
+	ctr, err := m.crane(ctx, release.RegistryHost(ref), registryUsername, registryPassword,
 		core.ContainerWithExecOpts{Expect: core.ReturnTypeAny},
 		"config", "--platform", string(platform), ref)
+	if err != nil {
+		return false, err
+	}
 
 	code, err := ctr.ExitCode(ctx)
 	if err != nil {
@@ -279,12 +285,16 @@ func (m *Image) IsCurrent(
 // crane returns a container that ran a crane command with access to the registry
 // at host.
 func (m *Image) crane(
+	ctx context.Context,
 	host, username string,
 	password *core.Secret,
 	opts core.ContainerWithExecOpts,
 	args ...string,
-) *core.Container {
-	ctr := withRegistryConfig(core.NewContainer().From(craneImage), host, username, password)
+) (*core.Container, error) {
+	ctr, err := withRegistryConfig(ctx, core.NewContainer().From(craneImage), host, username, password)
+	if err != nil {
+		return nil, err
+	}
 	if m.RegistryService != nil {
 		hostname, _, _ := strings.Cut(host, ":")
 		ctr = ctr.WithServiceBinding(hostname, m.RegistryService)
@@ -294,7 +304,7 @@ func (m *Image) crane(
 		// The cache key of a command does not cover the contents of the
 		// registry, so each command needs a key of its own.
 		WithEnvVariable("CACHE_BUSTER", time.Now().String()).
-		WithExec(append([]string{"crane"}, args...), opts)
+		WithExec(append([]string{"crane"}, args...), opts), nil
 }
 
 // hashDefinition returns the hash of the files that define an image.

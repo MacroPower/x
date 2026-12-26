@@ -72,7 +72,7 @@ func (r *Image) Copy(ctx context.Context, source string, target string, opts ...
 
 // DeduplicateDigests returns the first reference to each sha256 digest. It
 // drops each reference that does not have a digest.
-func (r *Image) DeduplicateDigests(ctx context.Context, refs []string) ([]string, error) { // image (../../main.go:407:1)
+func (r *Image) DeduplicateDigests(ctx context.Context, refs []string) ([]string, error) { // image (../../main.go:417:1)
 	q := r.query.Select("deduplicateDigests")
 	q = q.Arg("refs", refs)
 
@@ -85,7 +85,7 @@ func (r *Image) DeduplicateDigests(ctx context.Context, refs []string) ([]string
 // FormatDigestChecksums converts image references to the lines that the
 // subject-checksums input of actions/attest-build-provenance reads. Each digest
 // yields one "hex  registry/image" line.
-func (r *Image) FormatDigestChecksums(ctx context.Context, refs []string) (string, error) { // image (../../main.go:417:1)
+func (r *Image) FormatDigestChecksums(ctx context.Context, refs []string) (string, error) { // image (../../main.go:427:1)
 	if r.formatDigestChecksums != nil {
 		return *r.formatDigestChecksums, nil
 	}
@@ -160,22 +160,22 @@ type ImageIsCurrentOpts struct {
 	//
 	//
 	// Default: "linux/amd64"
-	Platform Platform // image (../../main.go:232:2)
+	Platform Platform // image (../../main.go:235:2)
 	//
 	// Registry username.
 	//
-	RegistryUsername string // image (../../main.go:235:2)
+	RegistryUsername string // image (../../main.go:238:2)
 	//
 	// Registry password.
 	//
-	RegistryPassword *Secret // image (../../main.go:238:2)
+	RegistryPassword *Secret // image (../../main.go:241:2)
 }
 
 // IsCurrent reports whether [Image.Publish] published an image from the same
 // definition. It returns false when the registry does not hold the image. It
 // compares only the definition, so it does not detect a new version of a base
 // image or a package that the definition does not pin.
-func (r *Image) IsCurrent(ctx context.Context, ref string, definition *Directory, opts ...ImageIsCurrentOpts) (bool, error) { // image (../../main.go:222:1)
+func (r *Image) IsCurrent(ctx context.Context, ref string, definition *Directory, opts ...ImageIsCurrentOpts) (bool, error) { // image (../../main.go:225:1)
 	assertNotNil("definition", definition)
 	if r.isCurrent != nil {
 		return *r.isCurrent, nil
@@ -206,7 +206,7 @@ func (r *Image) IsCurrent(ctx context.Context, ref string, definition *Directory
 
 // IsPrerelease reports whether a version has a pre-release identifier, such as
 // "v1.0.0-rc.1".
-func (r *Image) IsPrerelease(ctx context.Context, version string) (bool, error) { // image (../../main.go:384:1)
+func (r *Image) IsPrerelease(ctx context.Context, version string) (bool, error) { // image (../../main.go:394:1)
 	if r.isPrerelease != nil {
 		return *r.isPrerelease, nil
 	}
@@ -288,7 +288,7 @@ func (r *Image) Publish(ctx context.Context, repository string, tags []string, v
 
 // RegistryHost returns the host and the optional port of an image repository.
 // For example, "ghcr.io/acme/app" yields "ghcr.io".
-func (r *Image) RegistryHost(ctx context.Context, repository string) (string, error) { // image (../../main.go:426:1)
+func (r *Image) RegistryHost(ctx context.Context, repository string) (string, error) { // image (../../main.go:436:1)
 	if r.registryHost != nil {
 		return *r.registryHost, nil
 	}
@@ -308,13 +308,13 @@ type ImageVersionTagsOpts struct {
 	//
 	//
 	// Default: "latest"
-	Rolling string // image (../../main.go:400:2)
+	Rolling string // image (../../main.go:410:2)
 }
 
 // VersionTags returns the image tags of a version, with the exact version
 // first. For example, "v1.2.3" yields "v1.2.3", "v1.2", "v1", and "latest". A
 // pre-release version yields only the exact version.
-func (r *Image) VersionTags(ctx context.Context, version string, opts ...ImageVersionTagsOpts) ([]string, error) { // image (../../main.go:394:1)
+func (r *Image) VersionTags(ctx context.Context, version string, opts ...ImageVersionTagsOpts) ([]string, error) { // image (../../main.go:404:1)
 	q := r.query.Select("versionTags")
 	for i := len(opts) - 1; i >= 0; i-- {
 		// `rolling` optional argument
@@ -335,45 +335,45 @@ type ImageWithMetadataOpts struct {
 	//
 	// Name of the image.
 	//
-	Title string // image (../../main.go:331:2)
+	Title string // image (../../main.go:341:2)
 	//
 	// Summary of what the image holds.
 	//
-	Description string // image (../../main.go:334:2)
+	Description string // image (../../main.go:344:2)
 	//
 	// URL of the source repository. GitHub Packages links the image to it.
 	//
-	Source string // image (../../main.go:337:2)
+	Source string // image (../../main.go:347:2)
 	//
 	// URL of the page that describes the image.
 	//
-	URL string // image (../../main.go:340:2)
+	URL string // image (../../main.go:350:2)
 	//
 	// Image version, such as "v1.2.3".
 	//
-	Version string // image (../../main.go:343:2)
+	Version string // image (../../main.go:353:2)
 	//
 	// Git commit that the image is built from.
 	//
-	Revision string // image (../../main.go:346:2)
+	Revision string // image (../../main.go:356:2)
 	//
 	// Build time in the format of RFC 3339. Each new value changes the digest of
 	// the image.
 	//
-	Created string // image (../../main.go:350:2)
+	Created string // image (../../main.go:360:2)
 	//
 	// Person or organization that distributes the image.
 	//
-	Vendor string // image (../../main.go:353:2)
+	Vendor string // image (../../main.go:363:2)
 	//
 	// SPDX license expression, such as "Apache-2.0".
 	//
-	Licenses string // image (../../main.go:356:2)
+	Licenses string // image (../../main.go:366:2)
 }
 
 // WithMetadata sets the OCI metadata of an image as labels and as annotations.
 // It skips each argument that the caller leaves empty.
-func (r *Image) WithMetadata(ctr *Container, opts ...ImageWithMetadataOpts) *Container { // image (../../main.go:326:1)
+func (r *Image) WithMetadata(ctr *Container, opts ...ImageWithMetadataOpts) *Container { // image (../../main.go:336:1)
 	assertNotNil("ctr", ctr)
 	q := r.query.Select("withMetadata")
 	for i := len(opts) - 1; i >= 0; i-- {

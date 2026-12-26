@@ -18,9 +18,9 @@ import (
 type Container = core.Container
 type ContainerPublishOpts = core.ContainerPublishOpts
 type ContainerWithExecOpts = core.ContainerWithExecOpts
+type ContainerWithMountedSecretOpts = core.ContainerWithMountedSecretOpts
 type Directory = core.Directory
 type DirectoryFilterOpts = core.DirectoryFilterOpts
-type File = core.File
 type ID = core.ID
 type Node = core.Node
 type Platform = core.Platform
