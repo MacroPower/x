@@ -13,12 +13,12 @@ import (
 )
 
 const (
-	// debianImage is the Docker Official debian image, pulled from Docker's
-	// verified publisher space on ECR Public to avoid Docker Hub pull rate
-	// limits. jetify publishes the devbox image only to Docker Hub, so the
+	// debianImage is the Docker Official debian image. The containers
+	// repository mirrors it, because the upstream registries limit the pull
+	// rate. jetify publishes the devbox image only to Docker Hub, so the
 	// default container is built here instead, mirroring jetify's own
 	// Dockerfile with pinned downloads.
-	debianImage = "public.ecr.aws/docker/library/debian:13-slim" // renovate: datasource=docker depName=public.ecr.aws/docker/library/debian
+	debianImage = "ghcr.io/macropower/mirror/debian:13-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979" // renovate: datasource=docker depName=ghcr.io/macropower/mirror/debian
 
 	// devboxVersion is the jetify devbox release installed into the built
 	// image.

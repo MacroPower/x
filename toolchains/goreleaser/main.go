@@ -18,10 +18,15 @@ const (
 	defaultGoVersion  = "1.27"    // renovate: datasource=golang-version depName=go
 	goreleaserVersion = "v2.20.7" // renovate: datasource=github-releases depName=goreleaser/goreleaser
 
-	// Docker Official Images, pulled from Docker's verified publisher
-	// space on ECR Public to avoid Docker Hub pull rate limits.
+	// defaultGoImage is the Docker Official golang image, pulled from Docker's
+	// verified publisher space on ECR Public to avoid Docker Hub pull rate
+	// limits.
 	defaultGoImage = "public.ecr.aws/docker/library/golang"
-	debianImage    = "public.ecr.aws/docker/library/debian:13-slim" // renovate: datasource=docker depName=public.ecr.aws/docker/library/debian
+
+	// debianImage is the Docker Official debian image. The containers
+	// repository mirrors it, because the upstream registries limit the pull
+	// rate.
+	debianImage = "ghcr.io/macropower/mirror/debian:13-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979" // renovate: datasource=docker depName=ghcr.io/macropower/mirror/debian
 )
 
 // ErrSourceRequired indicates that the caller passed neither a source directory

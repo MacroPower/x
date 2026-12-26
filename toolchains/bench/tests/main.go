@@ -38,8 +38,11 @@ func (t *Tests) All(ctx context.Context) error {
 	return nil
 }
 
+// baseImage holds the shell and the sleep command that the stages run.
+const baseImage = "ghcr.io/macropower/mirror/debian:13-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979" // renovate: datasource=docker depName=ghcr.io/macropower/mirror/debian
+
 func base() *core.Container {
-	return core.NewContainer().From("public.ecr.aws/docker/library/alpine:3.20")
+	return core.NewContainer().From(baseImage)
 }
 
 // bust forces re-execution so timings reflect real work, not cache hits.

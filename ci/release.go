@@ -36,9 +36,9 @@ const (
 	ghVersion = "v2.108.0" // renovate: datasource=github-releases depName=cli/cli
 
 	// debianImage is the runtime base for package container images and the
-	// tool-download containers, pulled from Docker's verified publisher space on
-	// ECR Public to avoid Docker Hub pull rate limits.
-	debianImage = "public.ecr.aws/docker/library/debian:13-slim" // renovate: datasource=docker depName=public.ecr.aws/docker/library/debian
+	// tool-download containers. The containers repository mirrors it, because
+	// the upstream registries limit the pull rate.
+	debianImage = "ghcr.io/macropower/mirror/debian:13-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979" // renovate: datasource=docker depName=ghcr.io/macropower/mirror/debian
 
 	// repoRemoteURL is configured as origin on the bootstrapped release repo so
 	// GoReleaser resolves the repository for git state.

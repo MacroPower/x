@@ -66,7 +66,7 @@ referenced remotely as `github.com/MacroPower/x/toolchains/<module>@<ref>`.
   installed environment with full source overlaid, for chaining or benchmark
   wrapping), and `run` (executes an arbitrary command via `devbox run --`,
   returning stdout). The default image is built in-module on the debian base
-  (ECR Public) with a pinned single-user Nix install owned by the `devbox`
+  (a mirror on GHCR) with a pinned single-user Nix install owned by the `devbox`
   user and the pinned devbox release binary, mirroring jetify's upstream
   Dockerfile (jetify publishes the image only to Docker Hub); `image`
   overrides it with a prebuilt equivalent. The `/nix` cache volume is seeded

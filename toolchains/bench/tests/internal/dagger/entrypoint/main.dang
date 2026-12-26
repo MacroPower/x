@@ -38,27 +38,27 @@ type Entrypoint implements ModuleEntrypoint {
         .withFunction(
           function("FailureCaptured", typeDef.withKind(TypeDefKind.VOID_KIND).withOptional(true))
             .withDescription("FailureCaptured verifies a failing stage is recorded (Ok=false, Error set)\nrather than aborting the run, and that a later stage still runs.")
-            .withSourceMap(sourceMap("main.go", 84, 1))
+            .withSourceMap(sourceMap("main.go", 87, 1))
         )
         .withFunction(
           function("ParallelWallClock", typeDef.withKind(TypeDefKind.VOID_KIND).withOptional(true))
             .withDescription("ParallelWallClock exercises the parallel run path and the WALL-CLOCK/SUM\nbranch of the summary table, neither of which the sequential tests cover. Two\nsleeping stages both execute and are timed, and the parallel summary reports\nthe wall-clock and sum rows.")
-            .withSourceMap(sourceMap("main.go", 158, 1))
+            .withSourceMap(sourceMap("main.go", 161, 1))
         )
         .withFunction(
           function("ResultsAndOrder", typeDef.withKind(TypeDefKind.VOID_KIND).withOptional(true))
             .withDescription("ResultsAndOrder verifies stages map to results 1:1, in order, with Ok set.")
-            .withSourceMap(sourceMap("main.go", 51, 1))
+            .withSourceMap(sourceMap("main.go", 54, 1))
         )
         .withFunction(
           function("SummaryTable", typeDef.withKind(TypeDefKind.VOID_KIND).withOptional(true))
             .withDescription("SummaryTable verifies the formatted table includes stage names and a total.")
-            .withSourceMap(sourceMap("main.go", 120, 1))
+            .withSourceMap(sourceMap("main.go", 123, 1))
         )
         .withFunction(
           function("Timing", typeDef.withKind(TypeDefKind.VOID_KIND).withOptional(true))
             .withDescription("Timing verifies a sleeping stage is timed as real wall-clock time, confirming\nthe container actually executes across the module boundary.")
-            .withSourceMap(sourceMap("main.go", 137, 1))
+            .withSourceMap(sourceMap("main.go", 140, 1))
         )
         .withConstructor(function("", typeDef.withObject("Tests")))
     ]

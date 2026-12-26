@@ -44,6 +44,14 @@
       matchPackageNames: ["renovate", "ghcr.io/renovatebot/renovate"],
       groupName: "renovate",
     },
+    // Renovate compares Node.js images by full versions, and the mirror holds
+    // only tags such as 26-slim. The digests automerge when the checks pass,
+    // because upstream images change them often.
+    {
+      matchPackageNames: ["ghcr.io/macropower/mirror/**"],
+      versioning: "docker",
+      digest: { automerge: true },
+    },
     // The devbox toolchain module and the Renovate workflow install the same
     // devbox release.
     {

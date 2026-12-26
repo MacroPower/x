@@ -4,6 +4,6 @@
     "cmd/ci-dispatch/main.go": "7a59b8f9da55668c2df96f407bab764d38bb2280f434b385a2e3927d27ea13fa",
     "dagger.gen.go": "2d0e80e2d99a7ef63c9a46bd298e009b5b3664b503bfaad9f5e60130939da5db",
     "internal/dagger/dagger.gen.go": "b5fe4c8fd0d667db8415ca4ae7d18989cbfc640229774563590da4cb6d6169bc",
-    "internal/dagger/entrypoint/main.dang": "97ed124168fd7ccf02d1d3c0674a892294348b52937964eda0f739261c874cdd"
+    "internal/dagger/entrypoint/main.dang": "cf9b52c8813319a0eebd274bd66a66916754372bee03d0e9f6a9bc9e220e3aa5"
   }
 }
