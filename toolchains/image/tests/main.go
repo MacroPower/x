@@ -18,9 +18,15 @@ import (
 )
 
 const (
-	registryImage = "public.ecr.aws/docker/library/registry:3"     // renovate: datasource=docker depName=public.ecr.aws/docker/library/registry
-	craneImage    = "gcr.io/go-containerregistry/crane:v0.22.1"    // renovate: datasource=docker depName=gcr.io/go-containerregistry/crane
-	fixtureImage  = "public.ecr.aws/docker/library/debian:13-slim" // renovate: datasource=docker depName=public.ecr.aws/docker/library/debian
+	craneImage = "gcr.io/go-containerregistry/crane:v0.22.1" // renovate: datasource=docker depName=gcr.io/go-containerregistry/crane
+
+	// The containers repository mirrors these images, because public.ecr.aws
+	// limits the pull rate. The digests make them identical to the upstream
+	// images.
+
+	registryImage = "ghcr.io/macropower/mirror/registry:3@sha256:b16f50434f3fc0f545c4b340b166b0d80f229c027859729bff1407396d006586" // renovate: datasource=docker depName=ghcr.io/macropower/mirror/registry
+
+	fixtureImage = "ghcr.io/macropower/mirror/debian:13-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979" // renovate: datasource=docker depName=ghcr.io/macropower/mirror/debian
 
 	// htpasswd holds the bcrypt hash of password for username.
 	username = "fixture"
