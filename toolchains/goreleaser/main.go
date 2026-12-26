@@ -15,17 +15,18 @@ import (
 )
 
 const (
-	defaultGoVersion  = "1.27"    // renovate: datasource=golang-version depName=go
 	goreleaserVersion = "v2.20.7" // renovate: datasource=github-releases depName=goreleaser/goreleaser
 
-	// defaultGoImage is the Docker Official golang image, pulled from Docker's
-	// verified publisher space on ECR Public to avoid Docker Hub pull rate
-	// limits.
-	defaultGoImage = "public.ecr.aws/docker/library/golang"
-
-	// debianImage is the Docker Official debian image. The containers
-	// repository mirrors it, because the upstream registries limit the pull
+	// defaultGoImage and debianImage are Docker Official Images. The containers
+	// repository mirrors them, because the upstream registries limit the pull
 	// rate.
+
+	defaultGoImage = "ghcr.io/macropower/mirror/golang:1.27-trixie@sha256:9e90ede802d84ae4c908cea5ebd9751386bd5c925d94e51c45b38844341e4e50" // renovate: datasource=docker depName=ghcr.io/macropower/mirror/golang
+
+	// upstreamGoImage serves the Go versions that a caller sets, because the
+	// mirror holds only the default version.
+	upstreamGoImage = "public.ecr.aws/docker/library/golang"
+
 	debianImage = "ghcr.io/macropower/mirror/debian:13-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979" // renovate: datasource=docker depName=ghcr.io/macropower/mirror/debian
 )
 
@@ -63,10 +64,11 @@ func New(
 	source *core.Directory,
 	// Base container to build on, typically the consumer's Go build base
 	// (e.g. the go toolchain's Base()), so GoReleaser reuses its caches and
-	// Go version. When nil, a plain golang base at goVersion is used.
+	// Go version. When nil, a plain golang base is used.
 	// +optional
 	base *core.Container,
-	// Go version for the fallback base image. Only used when base is nil.
+	// Go version for the fallback base image, which defaults to the version
+	// pinned in this module. Only used when base is nil.
 	// +optional
 	goVersion string,
 	// GoReleaser version. Defaults to the version pinned in this module.
@@ -86,9 +88,6 @@ func New(
 		}
 		source = ws.Directory("/")
 	}
-	if goVersion == "" {
-		goVersion = defaultGoVersion
-	}
 	if version == "" {
 		version = goreleaserVersion
 	}
@@ -96,7 +95,11 @@ func New(
 		image = "ghcr.io/goreleaser/goreleaser:" + version
 	}
 	if base == nil {
-		base = core.NewContainer().From(defaultGoImage + ":" + goVersion).WithWorkdir("/src")
+		goImage := defaultGoImage
+		if goVersion != "" {
+			goImage = upstreamGoImage + ":" + goVersion
+		}
+		base = core.NewContainer().From(goImage).WithWorkdir("/src")
 	}
 	return &Goreleaser{
 		Source:    source,

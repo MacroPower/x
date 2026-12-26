@@ -4,6 +4,6 @@
     "cmd/goreleaser-dispatch/main.go": "631fcf271a26e0d87fbd3b7bf4e82d8d26ddad92163be84e1a8f84a7041ec927",
     "dagger.gen.go": "3651fc6740b04f1d53434714371231ba6bb443355511fe5cf0a5f8833110b81a",
     "internal/dagger/dagger.gen.go": "d716171bf8c228c9c4a81a22ac13c4bec3358e21e88fe0bde9a7eb9578ac02d7",
-    "internal/dagger/entrypoint/main.dang": "7d95ffc14037ff4910baca4dfdf61f6876f4e0616b4d51ce47ee4322499bb8a8"
+    "internal/dagger/entrypoint/main.dang": "c79fbf4456c91e1cf7bdbf6a8c2cea4fc9c311403cc21528be1f1596f9077544"
   }
 }
