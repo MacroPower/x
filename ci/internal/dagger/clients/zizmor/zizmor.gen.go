@@ -12,29 +12,39 @@ import (
 // ZizmorOpts contains options for Query.Zizmor
 type ZizmorOpts struct {
 	//
-	// Project source directory. To exclude paths, the consuming project passes
-	// a filtered directory, such as through a setting in its dagger.toml.
+	// Workspace to read the project source from when source is unset. The
+	// Dagger CLI supplies it.
 	//
-	Source *Directory // zizmor (../../main.go:37:2)
+	Ws *Workspace // zizmor (../../main.go:42:2)
+	//
+	// Project source directory, which defaults to the workspace root. To
+	// exclude paths, the consuming project passes a filtered directory, such as
+	// through a setting in its dagger.toml.
+	//
+	Source *Directory // zizmor (../../main.go:47:2)
 	//
 	// zizmor container image.
 	//
-	Image string // zizmor (../../main.go:40:2)
+	Image string // zizmor (../../main.go:50:2)
 	//
 	// Path to the zizmor config file, relative to the source root. When empty,
 	// zizmor auto-discovers a config or uses its built-in defaults.
 	//
-	ConfigPath string // zizmor (../../main.go:44:2)
+	ConfigPath string // zizmor (../../main.go:54:2)
 	//
 	// Directory of workflows to lint, relative to the source root.
 	//
-	WorkflowsDir string // zizmor (../../main.go:47:2)
+	WorkflowsDir string // zizmor (../../main.go:57:2)
 }
 
 // New creates a new [Zizmor] module.
-func (r *Query) Zizmor(opts ...ZizmorOpts) *Zizmor { // zizmor (../../main.go:33:1)
+func (r *Query) Zizmor(opts ...ZizmorOpts) *Zizmor { // zizmor (../../main.go:38:1)
 	q := r.query.Select("zizmor")
 	for i := len(opts) - 1; i >= 0; i-- {
+		// `ws` optional argument
+		if !querybuilder.IsZeroValue(opts[i].Ws) {
+			q = q.Arg("ws", opts[i].Ws)
+		}
 		// `source` optional argument
 		if !querybuilder.IsZeroValue(opts[i].Source) {
 			q = q.Arg("source", opts[i].Source)
@@ -69,7 +79,7 @@ func New(opts ...ZizmorOpts) *Zizmor {
 
 // Zizmor lints GitHub Actions workflows for security issues using zizmor.
 // Create instances with [New].
-type Zizmor struct { // zizmor (../../main.go:18:6)
+type Zizmor struct { // zizmor (../../main.go:23:6)
 	query *querybuilder.Selection
 	// refetchID is set when this object is built through a field marked
 	// @reevaluate: it fetches its ID on every use, so each use evaluates that
@@ -95,7 +105,7 @@ func (r *Zizmor) WithGraphQLQuery(q *querybuilder.Selection) *Zizmor {
 // zizmor auto-discovers a config (e.g. .github/zizmor.yml) or falls back to
 // its built-in audit defaults, so the module drops into projects that have
 // no config file.
-func (r *Zizmor) ConfigPath(ctx context.Context) (string, error) { // zizmor (../../main.go:27:2)
+func (r *Zizmor) ConfigPath(ctx context.Context) (string, error) { // zizmor (../../main.go:32:2)
 	if r.configPath != nil {
 		return *r.configPath, nil
 	}
@@ -163,7 +173,7 @@ func (r *Zizmor) UnmarshalJSON(bs []byte) error {
 }
 
 // zizmor container image reference.
-func (r *Zizmor) Image(ctx context.Context) (string, error) { // zizmor (../../main.go:22:2)
+func (r *Zizmor) Image(ctx context.Context) (string, error) { // zizmor (../../main.go:27:2)
 	if r.image != nil {
 		return *r.image, nil
 	}
@@ -178,7 +188,7 @@ func (r *Zizmor) Image(ctx context.Context) (string, error) { // zizmor (../../m
 // Lint runs zizmor against the workflows directory. The config file is passed
 // only when [Zizmor.ConfigPath] is set; otherwise zizmor auto-discovers a
 // config or uses its built-in defaults.
-func (r *Zizmor) Lint() *Check { // zizmor (../../main.go:78:1)
+func (r *Zizmor) Lint() *Check { // zizmor (../../main.go:94:1)
 	q := r.query.Select("lint")
 
 	return new(Check).WithGraphQLQuery(q)
@@ -187,21 +197,21 @@ func (r *Zizmor) Lint() *Check { // zizmor (../../main.go:78:1)
 // LintBase returns the zizmor container with the project source mounted at
 // /src. It is exposed so consumers can wrap it (e.g. with a cache-bust) for
 // benchmarks without pulling in another toolchain dependency.
-func (r *Zizmor) LintBase() *Container { // zizmor (../../main.go:66:1)
+func (r *Zizmor) LintBase() *Container { // zizmor (../../main.go:82:1)
 	q := r.query.Select("lintBase")
 
 	return new(Container).WithGraphQLQuery(q)
 }
 
 // Project source directory.
-func (r *Zizmor) Source() *Directory { // zizmor (../../main.go:20:2)
+func (r *Zizmor) Source() *Directory { // zizmor (../../main.go:25:2)
 	q := r.query.Select("source")
 
 	return new(Directory).WithGraphQLQuery(q)
 }
 
 // Directory of workflows to lint, relative to the source root.
-func (r *Zizmor) WorkflowsDir(ctx context.Context) (string, error) { // zizmor (../../main.go:29:2)
+func (r *Zizmor) WorkflowsDir(ctx context.Context) (string, error) { // zizmor (../../main.go:34:2)
 	if r.workflowsDir != nil {
 		return *r.workflowsDir, nil
 	}

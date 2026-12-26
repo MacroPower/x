@@ -44,7 +44,7 @@ type functionSpec struct {
 }
 
 var functions = []functionSpec{
-	{Name: "zizmor", Receiver: "Zizmor", FnName: "", Args: map[string]argumentSpec{"source": {Required: false, Default: "", Encoding: "string"}, "image": {Required: false, Default: "", Encoding: "string"}, "configPath": {Required: false, Default: "", Encoding: "string"}, "workflowsDir": {Required: false, Default: "", Encoding: "string"}}},
+	{Name: "zizmor", Receiver: "Zizmor", FnName: "", Args: map[string]argumentSpec{"ws": {Required: false, Default: "", Encoding: "string"}, "source": {Required: false, Default: "", Encoding: "string"}, "image": {Required: false, Default: "", Encoding: "string"}, "configPath": {Required: false, Default: "", Encoding: "string"}, "workflowsDir": {Required: false, Default: "", Encoding: "string"}}},
 	{Name: "lint", Receiver: "Zizmor", FnName: "Lint", Args: map[string]argumentSpec{}},
 	{Name: "lintBase", Receiver: "Zizmor", FnName: "LintBase", Args: map[string]argumentSpec{}},
 }

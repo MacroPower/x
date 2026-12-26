@@ -44,7 +44,7 @@ type functionSpec struct {
 }
 
 var functions = []functionSpec{
-	{Name: "goreleaser", Receiver: "Goreleaser", FnName: "", Args: map[string]argumentSpec{"source": {Required: false, Default: "", Encoding: "string"}, "base": {Required: false, Default: "", Encoding: "string"}, "goVersion": {Required: false, Default: "", Encoding: "string"}, "version": {Required: false, Default: "", Encoding: "string"}, "image": {Required: false, Default: "", Encoding: "string"}, "remoteURL": {Required: false, Default: "", Encoding: "string"}}},
+	{Name: "goreleaser", Receiver: "Goreleaser", FnName: "", Args: map[string]argumentSpec{"ws": {Required: false, Default: "", Encoding: "string"}, "source": {Required: false, Default: "", Encoding: "string"}, "base": {Required: false, Default: "", Encoding: "string"}, "goVersion": {Required: false, Default: "", Encoding: "string"}, "version": {Required: false, Default: "", Encoding: "string"}, "image": {Required: false, Default: "", Encoding: "string"}, "remoteURL": {Required: false, Default: "", Encoding: "string"}}},
 	{Name: "binary", Receiver: "Goreleaser", FnName: "Binary", Args: map[string]argumentSpec{}},
 	{Name: "check", Receiver: "Goreleaser", FnName: "Check", Args: map[string]argumentSpec{}},
 	{Name: "checkBase", Receiver: "Goreleaser", FnName: "CheckBase", Args: map[string]argumentSpec{}},

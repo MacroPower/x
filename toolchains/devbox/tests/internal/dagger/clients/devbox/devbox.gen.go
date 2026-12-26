@@ -11,7 +11,7 @@ import (
 
 // Devbox runs commands inside a project's Devbox environment. Create instances
 // with [New].
-type Devbox struct { // devbox (../../main.go:49:6)
+type Devbox struct { // devbox (../../main.go:54:6)
 	query *querybuilder.Selection
 	// refetchID is set when this object is built through a field marked
 	// @reevaluate: it fetches its ID on every use, so each use evaluates that
@@ -44,7 +44,7 @@ func (r *Devbox) WithGraphQLQuery(q *querybuilder.Selection) *Devbox {
 // new image's bootstrap store is never shadowed by a stale snapshot. Writes
 // are serialized (Locked) since the Nix store is backed by a SQLite database
 // that concurrent writers can corrupt.
-func (r *Devbox) Base() *Container { // devbox (../../main.go:97:1)
+func (r *Devbox) Base() *Container { // devbox (../../main.go:113:1)
 	q := r.query.Select("base")
 
 	return new(Container).WithGraphQLQuery(q)
@@ -108,7 +108,7 @@ func (r *Devbox) UnmarshalJSON(bs []byte) error {
 // Image, when set, is a prebuilt devbox container image with Nix and the
 // devbox CLI preinstalled and /nix owned by the devbox user. When empty,
 // an equivalent image is built in-module from the debian base.
-func (r *Devbox) Image(ctx context.Context) (string, error) { // devbox (../../main.go:55:2)
+func (r *Devbox) Image(ctx context.Context) (string, error) { // devbox (../../main.go:60:2)
 	if r.image != nil {
 		return *r.image, nil
 	}
@@ -124,7 +124,7 @@ func (r *Devbox) Image(ctx context.Context) (string, error) { // devbox (../../m
 // devbox.jsonc and lockfile, after `devbox install` realises the declared
 // packages into the cached Nix store. It adds only the manifest, so the
 // lockfile keys the install layer rather than every source change.
-func (r *Devbox) Install() *Container { // devbox (../../main.go:174:1)
+func (r *Devbox) Install() *Container { // devbox (../../main.go:190:1)
 	q := r.query.Select("install")
 
 	return new(Container).WithGraphQLQuery(q)
@@ -133,7 +133,7 @@ func (r *Devbox) Install() *Container { // devbox (../../main.go:174:1)
 // Run executes a command inside the devbox environment (equivalent to
 // `devbox run -- <args>`) and returns its standard output. Use a shell form
 // (e.g. ["sh", "-c", "..."]) for pipelines or multiple commands.
-func (r *Devbox) Run(ctx context.Context, args []string) (string, error) { // devbox (../../main.go:198:1)
+func (r *Devbox) Run(ctx context.Context, args []string) (string, error) { // devbox (../../main.go:214:1)
 	if r.run != nil {
 		return *r.run, nil
 	}
@@ -147,7 +147,7 @@ func (r *Devbox) Run(ctx context.Context, args []string) (string, error) { // de
 }
 
 // Project source directory.
-func (r *Devbox) Source() *Directory { // devbox (../../main.go:51:2)
+func (r *Devbox) Source() *Directory { // devbox (../../main.go:56:2)
 	q := r.query.Select("source")
 
 	return new(Directory).WithGraphQLQuery(q)
@@ -158,7 +158,7 @@ func (r *Devbox) Source() *Directory { // devbox (../../main.go:51:2)
 // further steps or wrap it (e.g. with a cache-bust) for benchmarks. Source is
 // overlaid rather than replacing the mount, so the .devbox state produced by
 // Install survives (provided the consumer ignores .devbox).
-func (r *Devbox) WithSource() *Container { // devbox (../../main.go:189:1)
+func (r *Devbox) WithSource() *Container { // devbox (../../main.go:205:1)
 	q := r.query.Select("withSource")
 
 	return new(Container).WithGraphQLQuery(q)
@@ -173,26 +173,36 @@ func (r *Devbox) AsNode() Node {
 // DevboxOpts contains options for Query.Devbox
 type DevboxOpts struct {
 	//
-	// Project source directory. To exclude paths, the consuming project passes
-	// a filtered directory, such as through a setting in its dagger.toml.
+	// Workspace to read the project source from when source is unset. The
+	// Dagger CLI supplies it.
 	//
-	Source *Directory // devbox (../../main.go:65:2)
+	Ws *Workspace // devbox (../../main.go:70:2)
+	//
+	// Project source directory, which defaults to the workspace root. To
+	// exclude paths, the consuming project passes a filtered directory, such as
+	// through a setting in its dagger.toml.
+	//
+	Source *Directory // devbox (../../main.go:75:2)
 	//
 	// Prebuilt devbox container image. When empty, the image is built
 	// in-module from the debian base with pinned Nix and devbox.
 	//
-	Image string // devbox (../../main.go:69:2)
+	Image string // devbox (../../main.go:79:2)
 	//
 	// Namespace prefix for the Nix store cache volume. Override to avoid
 	// collisions when multiple projects share an engine.
 	//
-	CacheNamespace string // devbox (../../main.go:73:2)
+	CacheNamespace string // devbox (../../main.go:83:2)
 }
 
 // New creates a new [Devbox] module.
-func (r *Query) Devbox(opts ...DevboxOpts) *Devbox { // devbox (../../main.go:61:1)
+func (r *Query) Devbox(opts ...DevboxOpts) *Devbox { // devbox (../../main.go:66:1)
 	q := r.query.Select("devbox")
 	for i := len(opts) - 1; i >= 0; i-- {
+		// `ws` optional argument
+		if !querybuilder.IsZeroValue(opts[i].Ws) {
+			q = q.Arg("ws", opts[i].Ws)
+		}
 		// `source` optional argument
 		if !querybuilder.IsZeroValue(opts[i].Source) {
 			q = q.Arg("source", opts[i].Source)

@@ -29,37 +29,38 @@ type Entrypoint implements ModuleEntrypoint {
 
   pub types: [TypeDef!]! {
     [
-      typeDef.withObject("Devbox", description: "Devbox runs commands inside a project's Devbox environment. Create instances\nwith [New].", sourceMap: sourceMap("main.go", 49, 6))
+      typeDef.withObject("Devbox", description: "Devbox runs commands inside a project's Devbox environment. Create instances\nwith [New].", sourceMap: sourceMap("main.go", 54, 6))
         .withFunction(
           function("Base", typeDef.withObject("Container"))
             .withDescription("Base returns the devbox image with the Nix store mounted as a cache volume.\nThe volume is seeded from the image's own store so the bootstrap Nix\ninstallation keeps working, then accumulates installed packages across runs.\nSource is not mounted.\n\nThe cache key includes the image identity — the devbox and Nix versions for\nthe in-module build, or the image reference for an override — because the\nseed (Source) and Owner only take effect when the volume is first created.\nKeying on the identity rotates the volume when the image is bumped, so a\nnew image's bootstrap store is never shadowed by a stale snapshot. Writes\nare serialized (Locked) since the Nix store is backed by a SQLite database\nthat concurrent writers can corrupt.")
-            .withSourceMap(sourceMap("main.go", 97, 1))
+            .withSourceMap(sourceMap("main.go", 113, 1))
         )
         .withFunction(
           function("Install", typeDef.withObject("Container"))
             .withDescription("Install returns a container that holds the project's devbox.json or\ndevbox.jsonc and lockfile, after `devbox install` realises the declared\npackages into the cached Nix store. It adds only the manifest, so the\nlockfile keys the install layer rather than every source change.")
-            .withSourceMap(sourceMap("main.go", 174, 1))
+            .withSourceMap(sourceMap("main.go", 190, 1))
         )
         .withFunction(
           function("Run", typeDef.withKind(TypeDefKind.STRING_KIND))
             .withDescription("Run executes a command inside the devbox environment (equivalent to\n`devbox run -- <args>`) and returns its standard output. Use a shell form\n(e.g. [\"sh\", \"-c\", \"...\"]) for pipelines or multiple commands.")
-            .withSourceMap(sourceMap("main.go", 198, 1))
-            .withArg("args", typeDef.withListOf(typeDef.withKind(TypeDefKind.STRING_KIND)), description: "Command and arguments to run inside the environment.", sourceMap: sourceMap("main.go", 201, 2))
+            .withSourceMap(sourceMap("main.go", 214, 1))
+            .withArg("args", typeDef.withListOf(typeDef.withKind(TypeDefKind.STRING_KIND)), description: "Command and arguments to run inside the environment.", sourceMap: sourceMap("main.go", 217, 2))
         )
         .withFunction(
           function("WithSource", typeDef.withObject("Container"))
             .withDescription("WithSource returns the install container with the full project source\noverlaid on top of the installed environment. Exposed so consumers can chain\nfurther steps or wrap it (e.g. with a cache-bust) for benchmarks. Source is\noverlaid rather than replacing the mount, so the .devbox state produced by\nInstall survives (provided the consumer ignores .devbox).")
-            .withSourceMap(sourceMap("main.go", 189, 1))
+            .withSourceMap(sourceMap("main.go", 205, 1))
         )
-        .withField("Source", typeDef.withObject("Directory"), description: "Project source directory.", sourceMap: sourceMap("main.go", 51, 2))
-        .withField("Image", typeDef.withKind(TypeDefKind.STRING_KIND), description: "Image, when set, is a prebuilt devbox container image with Nix and the\ndevbox CLI preinstalled and /nix owned by the devbox user. When empty,\nan equivalent image is built in-module from the debian base.", sourceMap: sourceMap("main.go", 55, 2))
+        .withField("Source", typeDef.withObject("Directory"), description: "Project source directory.", sourceMap: sourceMap("main.go", 56, 2))
+        .withField("Image", typeDef.withKind(TypeDefKind.STRING_KIND), description: "Image, when set, is a prebuilt devbox container image with Nix and the\ndevbox CLI preinstalled and /nix owned by the devbox user. When empty,\nan equivalent image is built in-module from the debian base.", sourceMap: sourceMap("main.go", 60, 2))
         .withConstructor(
           function("", typeDef.withObject("Devbox"))
             .withDescription("New creates a new [Devbox] module.")
-            .withSourceMap(sourceMap("main.go", 61, 1))
-            .withArg("source", typeDef.withObject("Directory").withOptional(true), description: "Project source directory. To exclude paths, the consuming project passes\na filtered directory, such as through a setting in its dagger.toml.", defaultPath: "/", sourceMap: sourceMap("main.go", 65, 2))
-            .withArg("image", typeDef.withKind(TypeDefKind.STRING_KIND).withOptional(true), description: "Prebuilt devbox container image. When empty, the image is built\nin-module from the debian base with pinned Nix and devbox.", sourceMap: sourceMap("main.go", 69, 2))
-            .withArg("cacheNamespace", typeDef.withKind(TypeDefKind.STRING_KIND).withOptional(true), description: "Namespace prefix for the Nix store cache volume. Override to avoid\ncollisions when multiple projects share an engine.", sourceMap: sourceMap("main.go", 73, 2))
+            .withSourceMap(sourceMap("main.go", 66, 1))
+            .withArg("ws", typeDef.withObject("Workspace").withOptional(true), description: "Workspace to read the project source from when source is unset. The\nDagger CLI supplies it.", sourceMap: sourceMap("main.go", 70, 2))
+            .withArg("source", typeDef.withObject("Directory").withOptional(true), description: "Project source directory, which defaults to the workspace root. To\nexclude paths, the consuming project passes a filtered directory, such as\nthrough a setting in its dagger.toml.", sourceMap: sourceMap("main.go", 75, 2))
+            .withArg("image", typeDef.withKind(TypeDefKind.STRING_KIND).withOptional(true), description: "Prebuilt devbox container image. When empty, the image is built\nin-module from the debian base with pinned Nix and devbox.", sourceMap: sourceMap("main.go", 79, 2))
+            .withArg("cacheNamespace", typeDef.withKind(TypeDefKind.STRING_KIND).withOptional(true), description: "Namespace prefix for the Nix store cache volume. Override to avoid\ncollisions when multiple projects share an engine.", sourceMap: sourceMap("main.go", 83, 2))
         )
     ]
   }

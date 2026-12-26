@@ -29,30 +29,31 @@ type Entrypoint implements ModuleEntrypoint {
 
   pub types: [TypeDef!]! {
     [
-      typeDef.withObject("Zizmor", description: "Zizmor lints GitHub Actions workflows for security issues using zizmor.\nCreate instances with [New].", sourceMap: sourceMap("main.go", 18, 6))
+      typeDef.withObject("Zizmor", description: "Zizmor lints GitHub Actions workflows for security issues using zizmor.\nCreate instances with [New].", sourceMap: sourceMap("main.go", 23, 6))
         .withFunction(
           function("Lint", typeDef.withKind(TypeDefKind.VOID_KIND).withOptional(true))
             .withDescription("Lint runs zizmor against the workflows directory. The config file is passed\nonly when [Zizmor.ConfigPath] is set; otherwise zizmor auto-discovers a\nconfig or uses its built-in defaults.")
-            .withSourceMap(sourceMap("main.go", 78, 1))
+            .withSourceMap(sourceMap("main.go", 94, 1))
             .withCheck
         )
         .withFunction(
           function("LintBase", typeDef.withObject("Container"))
             .withDescription("LintBase returns the zizmor container with the project source mounted at\n/src. It is exposed so consumers can wrap it (e.g. with a cache-bust) for\nbenchmarks without pulling in another toolchain dependency.")
-            .withSourceMap(sourceMap("main.go", 66, 1))
+            .withSourceMap(sourceMap("main.go", 82, 1))
         )
-        .withField("Source", typeDef.withObject("Directory"), description: "Project source directory.", sourceMap: sourceMap("main.go", 20, 2))
-        .withField("Image", typeDef.withKind(TypeDefKind.STRING_KIND), description: "zizmor container image reference.", sourceMap: sourceMap("main.go", 22, 2))
-        .withField("ConfigPath", typeDef.withKind(TypeDefKind.STRING_KIND), description: "Path to the zizmor config file, relative to the source root. When empty,\nzizmor auto-discovers a config (e.g. .github/zizmor.yml) or falls back to\nits built-in audit defaults, so the module drops into projects that have\nno config file.", sourceMap: sourceMap("main.go", 27, 2))
-        .withField("WorkflowsDir", typeDef.withKind(TypeDefKind.STRING_KIND), description: "Directory of workflows to lint, relative to the source root.", sourceMap: sourceMap("main.go", 29, 2))
+        .withField("Source", typeDef.withObject("Directory"), description: "Project source directory.", sourceMap: sourceMap("main.go", 25, 2))
+        .withField("Image", typeDef.withKind(TypeDefKind.STRING_KIND), description: "zizmor container image reference.", sourceMap: sourceMap("main.go", 27, 2))
+        .withField("ConfigPath", typeDef.withKind(TypeDefKind.STRING_KIND), description: "Path to the zizmor config file, relative to the source root. When empty,\nzizmor auto-discovers a config (e.g. .github/zizmor.yml) or falls back to\nits built-in audit defaults, so the module drops into projects that have\nno config file.", sourceMap: sourceMap("main.go", 32, 2))
+        .withField("WorkflowsDir", typeDef.withKind(TypeDefKind.STRING_KIND), description: "Directory of workflows to lint, relative to the source root.", sourceMap: sourceMap("main.go", 34, 2))
         .withConstructor(
           function("", typeDef.withObject("Zizmor"))
             .withDescription("New creates a new [Zizmor] module.")
-            .withSourceMap(sourceMap("main.go", 33, 1))
-            .withArg("source", typeDef.withObject("Directory").withOptional(true), description: "Project source directory. To exclude paths, the consuming project passes\na filtered directory, such as through a setting in its dagger.toml.", defaultPath: "/", sourceMap: sourceMap("main.go", 37, 2))
-            .withArg("image", typeDef.withKind(TypeDefKind.STRING_KIND).withOptional(true), description: "zizmor container image.", sourceMap: sourceMap("main.go", 40, 2))
-            .withArg("configPath", typeDef.withKind(TypeDefKind.STRING_KIND).withOptional(true), description: "Path to the zizmor config file, relative to the source root. When empty,\nzizmor auto-discovers a config or uses its built-in defaults.", sourceMap: sourceMap("main.go", 44, 2))
-            .withArg("workflowsDir", typeDef.withKind(TypeDefKind.STRING_KIND).withOptional(true), description: "Directory of workflows to lint, relative to the source root.", sourceMap: sourceMap("main.go", 47, 2))
+            .withSourceMap(sourceMap("main.go", 38, 1))
+            .withArg("ws", typeDef.withObject("Workspace").withOptional(true), description: "Workspace to read the project source from when source is unset. The\nDagger CLI supplies it.", sourceMap: sourceMap("main.go", 42, 2))
+            .withArg("source", typeDef.withObject("Directory").withOptional(true), description: "Project source directory, which defaults to the workspace root. To\nexclude paths, the consuming project passes a filtered directory, such as\nthrough a setting in its dagger.toml.", sourceMap: sourceMap("main.go", 47, 2))
+            .withArg("image", typeDef.withKind(TypeDefKind.STRING_KIND).withOptional(true), description: "zizmor container image.", sourceMap: sourceMap("main.go", 50, 2))
+            .withArg("configPath", typeDef.withKind(TypeDefKind.STRING_KIND).withOptional(true), description: "Path to the zizmor config file, relative to the source root. When empty,\nzizmor auto-discovers a config or uses its built-in defaults.", sourceMap: sourceMap("main.go", 54, 2))
+            .withArg("workflowsDir", typeDef.withKind(TypeDefKind.STRING_KIND).withOptional(true), description: "Directory of workflows to lint, relative to the source root.", sourceMap: sourceMap("main.go", 57, 2))
         )
     ]
   }

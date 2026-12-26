@@ -4,6 +4,7 @@ package security
 
 import (
 	"context"
+	"errors"
 
 	"dagger.io/dagger/core"
 )
@@ -34,6 +35,10 @@ const (
 	noConfigFlag = "--config="
 )
 
+// ErrSourceRequired indicates that the caller passed neither a source directory
+// nor a workspace to read one from.
+var ErrSourceRequired = errors.New("source or workspace is required")
+
 // Security scans source dependencies and container images for known
 // vulnerabilities using Trivy. Create instances with [New].
 type Security struct {
@@ -57,9 +62,14 @@ type Security struct {
 
 // New creates a new [Security] module.
 func New(
-	// Project source directory. To exclude paths, the consuming project passes
-	// a filtered directory, such as through a setting in its dagger.toml.
-	// +defaultPath="/"
+	// Workspace to read the project source from when source is unset. The
+	// Dagger CLI supplies it.
+	// +optional
+	ws *core.Workspace,
+	// Project source directory, which defaults to the workspace root. To
+	// exclude paths, the consuming project passes a filtered directory, such as
+	// through a setting in its dagger.toml.
+	// +optional
 	source *core.Directory,
 	// Trivy container image.
 	// +optional
@@ -81,7 +91,13 @@ func New(
 	// the cache when multiple toolchains share an engine.
 	// +optional
 	cacheNamespace string,
-) *Security {
+) (*Security, error) {
+	if source == nil {
+		if ws == nil {
+			return nil, ErrSourceRequired
+		}
+		source = ws.Directory("/")
+	}
 	if image == "" {
 		image = defaultTrivyImage
 	}
@@ -108,7 +124,7 @@ func New(
 		SourcePkgTypes: sourcePkgTypes,
 		ImagePkgTypes:  imagePkgTypes,
 		CacheNamespace: cacheNamespace,
-	}
+	}, nil
 }
 
 // trivyBase returns a Trivy container with a locked cache volume

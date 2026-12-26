@@ -23,6 +23,7 @@ type ContainerWithMountedCacheOpts = core.ContainerWithMountedCacheOpts
 type Directory = core.Directory
 type ID = core.ID
 type Node = core.Node
+type Workspace = core.Workspace
 
 // Client borrows a shared connection. Its API contains only the bound module.
 type Client struct{ *Query }

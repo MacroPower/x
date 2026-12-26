@@ -44,7 +44,7 @@ type functionSpec struct {
 }
 
 var functions = []functionSpec{
-	{Name: "devbox", Receiver: "Devbox", FnName: "", Args: map[string]argumentSpec{"source": {Required: false, Default: "", Encoding: "string"}, "image": {Required: false, Default: "", Encoding: "string"}, "cacheNamespace": {Required: false, Default: "", Encoding: "string"}}},
+	{Name: "devbox", Receiver: "Devbox", FnName: "", Args: map[string]argumentSpec{"ws": {Required: false, Default: "", Encoding: "string"}, "source": {Required: false, Default: "", Encoding: "string"}, "image": {Required: false, Default: "", Encoding: "string"}, "cacheNamespace": {Required: false, Default: "", Encoding: "string"}}},
 	{Name: "base", Receiver: "Devbox", FnName: "Base", Args: map[string]argumentSpec{}},
 	{Name: "install", Receiver: "Devbox", FnName: "Install", Args: map[string]argumentSpec{}},
 	{Name: "run", Receiver: "Devbox", FnName: "Run", Args: map[string]argumentSpec{"args": {Required: true, Default: "", Encoding: "json"}}},

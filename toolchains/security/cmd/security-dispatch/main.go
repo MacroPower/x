@@ -44,7 +44,7 @@ type functionSpec struct {
 }
 
 var functions = []functionSpec{
-	{Name: "security", Receiver: "Security", FnName: "", Args: map[string]argumentSpec{"source": {Required: false, Default: "", Encoding: "string"}, "image": {Required: false, Default: "", Encoding: "string"}, "severity": {Required: false, Default: "", Encoding: "string"}, "scanners": {Required: false, Default: "", Encoding: "string"}, "sourcePkgTypes": {Required: false, Default: "", Encoding: "string"}, "imagePkgTypes": {Required: false, Default: "", Encoding: "string"}, "cacheNamespace": {Required: false, Default: "", Encoding: "string"}}},
+	{Name: "security", Receiver: "Security", FnName: "", Args: map[string]argumentSpec{"ws": {Required: false, Default: "", Encoding: "string"}, "source": {Required: false, Default: "", Encoding: "string"}, "image": {Required: false, Default: "", Encoding: "string"}, "severity": {Required: false, Default: "", Encoding: "string"}, "scanners": {Required: false, Default: "", Encoding: "string"}, "sourcePkgTypes": {Required: false, Default: "", Encoding: "string"}, "imagePkgTypes": {Required: false, Default: "", Encoding: "string"}, "cacheNamespace": {Required: false, Default: "", Encoding: "string"}}},
 	{Name: "scanImage", Receiver: "Security", FnName: "ScanImage", Args: map[string]argumentSpec{"target": {Required: false, Default: "", Encoding: "string"}}},
 	{Name: "scanImageSarif", Receiver: "Security", FnName: "ScanImageSarif", Args: map[string]argumentSpec{"target": {Required: false, Default: "", Encoding: "string"}}},
 	{Name: "scanSource", Receiver: "Security", FnName: "ScanSource", Args: map[string]argumentSpec{}},

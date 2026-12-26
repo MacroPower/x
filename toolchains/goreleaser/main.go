@@ -7,6 +7,7 @@ package goreleaser
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -23,6 +24,10 @@ const (
 	defaultGoImage = "public.ecr.aws/docker/library/golang"
 	debianImage    = "public.ecr.aws/docker/library/debian:13-slim" // renovate: datasource=docker depName=public.ecr.aws/docker/library/debian
 )
+
+// ErrSourceRequired indicates that the caller passed neither a source directory
+// nor a workspace to read one from.
+var ErrSourceRequired = errors.New("source or workspace is required")
 
 // Goreleaser provides reusable GoReleaser CI primitives. Create instances
 // with [New].
@@ -43,9 +48,14 @@ type Goreleaser struct {
 
 // New creates a [Goreleaser] module with the given project source directory.
 func New(
-	// Project source directory. To exclude paths, the consuming project passes
-	// a filtered directory, such as through a setting in its dagger.toml.
-	// +defaultPath="/"
+	// Workspace to read the project source from when source is unset. The
+	// Dagger CLI supplies it.
+	// +optional
+	ws *core.Workspace,
+	// Project source directory, which defaults to the workspace root. To
+	// exclude paths, the consuming project passes a filtered directory, such as
+	// through a setting in its dagger.toml.
+	// +optional
 	source *core.Directory,
 	// Base container to build on, typically the consumer's Go build base
 	// (e.g. the go toolchain's Base()), so GoReleaser reuses its caches and
@@ -65,7 +75,13 @@ func New(
 	// Git remote URL to configure as origin on the bootstrapped repo.
 	// +optional
 	remoteURL string,
-) *Goreleaser {
+) (*Goreleaser, error) {
+	if source == nil {
+		if ws == nil {
+			return nil, ErrSourceRequired
+		}
+		source = ws.Directory("/")
+	}
 	if goVersion == "" {
 		goVersion = defaultGoVersion
 	}
@@ -84,7 +100,7 @@ func New(
 		Version:   version,
 		Image:     image,
 		RemoteURL: remoteURL,
-	}
+	}, nil
 }
 
 // ---------------------------------------------------------------------------

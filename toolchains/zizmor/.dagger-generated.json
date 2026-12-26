@@ -1,9 +1,9 @@
 {
   "version": 1,
   "files": {
-    "cmd/zizmor-dispatch/main.go": "e606e77fb3a7d94552f8eabe050a1b79f72785642333fa0938da00fa261ac045",
-    "dagger.gen.go": "14d7d355a6150530f78be08508d4890c262c0fc5a6c07993196ef3c801669570",
-    "internal/dagger/dagger.gen.go": "4e9759096065b52da1277a28e355e272ac3edaad82811e11f711afc51a25e3d7",
-    "internal/dagger/entrypoint/main.dang": "3d2126c282708bc997bb6d7d6e7f245c2fc7d55c73d31d575f9644f5615ab76f"
+    "cmd/zizmor-dispatch/main.go": "04235211060b626c324e92838bf022b32adcfc05ea69a604a5fe6b42231ae336",
+    "dagger.gen.go": "8982bbd202cff28c61e18526c5db3f772d7e6badb2f3b31e11e549db6208e1be",
+    "internal/dagger/dagger.gen.go": "90271fb0fc8d74a3588fa34964d4dfa1c5ba75b05956d72dca2b230166a7c089",
+    "internal/dagger/entrypoint/main.dang": "7dd48bc7f564da0b5ed3f5d5eb6519783c432b9c4752badf07c93d73bf142a71"
   }
 }

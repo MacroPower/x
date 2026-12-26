@@ -6,6 +6,7 @@ package devbox
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"dagger.io/dagger/core"
@@ -44,6 +45,10 @@ const (
 	workdir = "/src"
 )
 
+// ErrSourceRequired indicates that the caller passed neither a source directory
+// nor a workspace to read one from.
+var ErrSourceRequired = errors.New("source or workspace is required")
+
 // Devbox runs commands inside a project's Devbox environment. Create instances
 // with [New].
 type Devbox struct {
@@ -59,9 +64,14 @@ type Devbox struct {
 
 // New creates a new [Devbox] module.
 func New(
-	// Project source directory. To exclude paths, the consuming project passes
-	// a filtered directory, such as through a setting in its dagger.toml.
-	// +defaultPath="/"
+	// Workspace to read the project source from when source is unset. The
+	// Dagger CLI supplies it.
+	// +optional
+	ws *core.Workspace,
+	// Project source directory, which defaults to the workspace root. To
+	// exclude paths, the consuming project passes a filtered directory, such as
+	// through a setting in its dagger.toml.
+	// +optional
 	source *core.Directory,
 	// Prebuilt devbox container image. When empty, the image is built
 	// in-module from the debian base with pinned Nix and devbox.
@@ -71,7 +81,13 @@ func New(
 	// collisions when multiple projects share an engine.
 	// +optional
 	cacheNamespace string,
-) *Devbox {
+) (*Devbox, error) {
+	if source == nil {
+		if ws == nil {
+			return nil, ErrSourceRequired
+		}
+		source = ws.Directory("/")
+	}
 	if cacheNamespace == "" {
 		cacheNamespace = defaultCacheNamespace
 	}
@@ -79,7 +95,7 @@ func New(
 		Source:         source,
 		Image:          image,
 		CacheNamespace: cacheNamespace,
-	}
+	}, nil
 }
 
 // Base returns the devbox image with the Nix store mounted as a cache volume.

@@ -12,42 +12,52 @@ import (
 // SecurityOpts contains options for Query.Security
 type SecurityOpts struct {
 	//
-	// Project source directory. To exclude paths, the consuming project passes
-	// a filtered directory, such as through a setting in its dagger.toml.
+	// Workspace to read the project source from when source is unset. The
+	// Dagger CLI supplies it.
 	//
-	Source *Directory // security (../../main.go:63:2)
+	Ws *Workspace // security (../../main.go:68:2)
+	//
+	// Project source directory, which defaults to the workspace root. To
+	// exclude paths, the consuming project passes a filtered directory, such as
+	// through a setting in its dagger.toml.
+	//
+	Source *Directory // security (../../main.go:73:2)
 	//
 	// Trivy container image.
 	//
-	Image string // security (../../main.go:66:2)
+	Image string // security (../../main.go:76:2)
 	//
 	// Comma-separated Trivy severity filter applied to all scan functions.
 	//
-	Severity string // security (../../main.go:69:2)
+	Severity string // security (../../main.go:79:2)
 	//
 	// Trivy --scanners value applied to all scans (source and image).
 	//
-	Scanners string // security (../../main.go:72:2)
+	Scanners string // security (../../main.go:82:2)
 	//
 	// Trivy --pkg-types value for source/filesystem scans.
 	//
-	SourcePkgTypes string // security (../../main.go:75:2)
+	SourcePkgTypes string // security (../../main.go:85:2)
 	//
 	// Trivy --pkg-types value for image scans.
 	//
-	ImagePkgTypes string // security (../../main.go:78:2)
+	ImagePkgTypes string // security (../../main.go:88:2)
 	//
 	// Name of the Trivy cache volume (vulnerability database cache),
 	// mounted at /root/.cache with locked sharing. Override to namespace
 	// the cache when multiple toolchains share an engine.
 	//
-	CacheNamespace string // security (../../main.go:83:2)
+	CacheNamespace string // security (../../main.go:93:2)
 }
 
 // New creates a new [Security] module.
-func (r *Query) Security(opts ...SecurityOpts) *Security { // security (../../main.go:59:1)
+func (r *Query) Security(opts ...SecurityOpts) *Security { // security (../../main.go:64:1)
 	q := r.query.Select("security")
 	for i := len(opts) - 1; i >= 0; i-- {
+		// `ws` optional argument
+		if !querybuilder.IsZeroValue(opts[i].Ws) {
+			q = q.Arg("ws", opts[i].Ws)
+		}
 		// `source` optional argument
 		if !querybuilder.IsZeroValue(opts[i].Source) {
 			q = q.Arg("source", opts[i].Source)
@@ -94,7 +104,7 @@ func New(opts ...SecurityOpts) *Security {
 
 // Security scans source dependencies and container images for known
 // vulnerabilities using Trivy. Create instances with [New].
-type Security struct { // security (../../main.go:39:6)
+type Security struct { // security (../../main.go:44:6)
 	query *querybuilder.Selection
 	// refetchID is set when this object is built through a field marked
 	// @reevaluate: it fetches its ID on every use, so each use evaluates that
@@ -176,7 +186,7 @@ func (r *Security) UnmarshalJSON(bs []byte) error {
 }
 
 // Trivy container image reference.
-func (r *Security) Image(ctx context.Context) (string, error) { // security (../../main.go:43:2)
+func (r *Security) Image(ctx context.Context) (string, error) { // security (../../main.go:48:2)
 	if r.image != nil {
 		return *r.image, nil
 	}
@@ -189,7 +199,7 @@ func (r *Security) Image(ctx context.Context) (string, error) { // security (../
 }
 
 // Trivy --pkg-types value for image scans.
-func (r *Security) ImagePkgTypes(ctx context.Context) (string, error) { // security (../../main.go:53:2)
+func (r *Security) ImagePkgTypes(ctx context.Context) (string, error) { // security (../../main.go:58:2)
 	if r.imagePkgTypes != nil {
 		return *r.imagePkgTypes, nil
 	}
@@ -203,7 +213,7 @@ func (r *Security) ImagePkgTypes(ctx context.Context) (string, error) { // secur
 
 // ScanImage scans a container image for known vulnerabilities in both
 // OS packages and application libraries. Reports the configured severities.
-func (r *Security) ScanImage(ctx context.Context, target *Container) error { // security (../../main.go:151:1)
+func (r *Security) ScanImage(ctx context.Context, target *Container) error { // security (../../main.go:167:1)
 	assertNotNil("target", target)
 	if r.scanImage != nil {
 		return nil
@@ -223,7 +233,7 @@ func (r *Security) ScanImage(ctx context.Context, target *Container) error { // 
 // SARIF output is intended to capture results as structured data for
 // consumption by GitHub Code Scanning; failing the pipeline here would
 // prevent the SARIF file from being produced and uploaded.
-func (r *Security) ScanImageSarif(target *Container) *File { // security (../../main.go:204:1)
+func (r *Security) ScanImageSarif(target *Container) *File { // security (../../main.go:220:1)
 	assertNotNil("target", target)
 	q := r.query.Select("scanImageSarif")
 	q = q.Arg("target", target)
@@ -235,7 +245,7 @@ func (r *Security) ScanImageSarif(target *Container) *File { // security (../../
 // Reports the configured severities. Trivy auto-discovers a .trivyignore
 // file in the scanned directory for CVE suppression, but ignores a trivy.yaml
 // there.
-func (r *Security) ScanSource(ctx context.Context) error { // security (../../main.go:133:1)
+func (r *Security) ScanSource(ctx context.Context) error { // security (../../main.go:149:1)
 	if r.scanSource != nil {
 		return nil
 	}
@@ -252,7 +262,7 @@ func (r *Security) ScanSource(ctx context.Context) error { // security (../../ma
 // SARIF output is intended to capture results as structured data for
 // consumption by GitHub Code Scanning; failing the pipeline here would
 // prevent the SARIF file from being produced and uploaded.
-func (r *Security) ScanSourceSarif() *File { // security (../../main.go:179:1)
+func (r *Security) ScanSourceSarif() *File { // security (../../main.go:195:1)
 	q := r.query.Select("scanSourceSarif")
 
 	return new(File).WithGraphQLQuery(q)
@@ -261,7 +271,7 @@ func (r *Security) ScanSourceSarif() *File { // security (../../main.go:179:1)
 // Trivy --scanners value applied to all scans (source and image). Defaults
 // to vuln only, so neither scan gates on Trivy's image-default secret
 // scanner.
-func (r *Security) Scanners(ctx context.Context) (string, error) { // security (../../main.go:49:2)
+func (r *Security) Scanners(ctx context.Context) (string, error) { // security (../../main.go:54:2)
 	if r.scanners != nil {
 		return *r.scanners, nil
 	}
@@ -274,7 +284,7 @@ func (r *Security) Scanners(ctx context.Context) (string, error) { // security (
 }
 
 // Comma-separated Trivy severity filter applied to all scans.
-func (r *Security) Severity(ctx context.Context) (string, error) { // security (../../main.go:45:2)
+func (r *Security) Severity(ctx context.Context) (string, error) { // security (../../main.go:50:2)
 	if r.severity != nil {
 		return *r.severity, nil
 	}
@@ -287,14 +297,14 @@ func (r *Security) Severity(ctx context.Context) (string, error) { // security (
 }
 
 // Source directory to scan for dependency vulnerabilities.
-func (r *Security) Source() *Directory { // security (../../main.go:41:2)
+func (r *Security) Source() *Directory { // security (../../main.go:46:2)
 	q := r.query.Select("source")
 
 	return new(Directory).WithGraphQLQuery(q)
 }
 
 // Trivy --pkg-types value for source/filesystem scans.
-func (r *Security) SourcePkgTypes(ctx context.Context) (string, error) { // security (../../main.go:51:2)
+func (r *Security) SourcePkgTypes(ctx context.Context) (string, error) { // security (../../main.go:56:2)
 	if r.sourcePkgTypes != nil {
 		return *r.sourcePkgTypes, nil
 	}
