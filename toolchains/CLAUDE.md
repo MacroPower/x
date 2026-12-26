@@ -90,9 +90,8 @@ repo root to run every published toolchain's suite — it discovers them from th
   `internal/dagger/clients/<name>`. The modules do not have a global `dag`
   client.
 - **Default source** is the root of the caller's workspace, which the
-  constructor reads from its optional `ws` argument. The Dagger CLI fills `ws`.
-  Dagger does not fill it when another module calls the constructor, so that
-  module must pass `Source` or `Ws`.
+  constructor reads from its optional `ws` argument. Dagger fills `ws` for a
+  call from the CLI and for a call from another module.
 - **Ignore patterns belong to the consumer**, not in module `+ignore`
   annotations. `dagger.toml` cannot filter a default path, so a consumer that
   excludes paths sets `source` to a directory that one of its own modules
