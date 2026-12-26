@@ -21,7 +21,6 @@ type File = core.File
 type ID = core.ID
 type Node = core.Node
 type Platform = core.Platform
-type Secret = core.Secret
 type Workspace = core.Workspace
 
 // Client borrows a shared connection. Its API contains only the bound module.

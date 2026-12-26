@@ -5,6 +5,7 @@ package ci
 import (
 	devbox "dagger/ci/internal/dagger/clients/devbox"
 	goreleaser "dagger/ci/internal/dagger/clients/goreleaser"
+	image "dagger/ci/internal/dagger/clients/image"
 	security "dagger/ci/internal/dagger/clients/security"
 	zizmor "dagger/ci/internal/dagger/clients/zizmor"
 
@@ -54,12 +55,14 @@ func (r Ci) MarshalJSON() ([]byte, error) {
 		Source     *dagger.Directory
 		Devbox     *devbox.Devbox
 		Goreleaser *goreleaser.Goreleaser
+		Image      *image.Image
 		Scanner    *security.Security
 		Zizmor     *zizmor.Zizmor
 	}
 	concrete.Source = r.Source
 	concrete.Devbox = r.Devbox
 	concrete.Goreleaser = r.Goreleaser
+	concrete.Image = r.Image
 	concrete.Scanner = r.Scanner
 	concrete.Zizmor = r.Zizmor
 	return json.Marshal(&concrete)
@@ -70,6 +73,7 @@ func (r *Ci) UnmarshalJSON(bs []byte) error {
 		Source     *dagger.Directory
 		Devbox     *devbox.Devbox
 		Goreleaser *goreleaser.Goreleaser
+		Image      *image.Image
 		Scanner    *security.Security
 		Zizmor     *zizmor.Zizmor
 	}
@@ -80,6 +84,7 @@ func (r *Ci) UnmarshalJSON(bs []byte) error {
 	r.Source = concrete.Source
 	r.Devbox = concrete.Devbox
 	r.Goreleaser = concrete.Goreleaser
+	r.Image = concrete.Image
 	r.Scanner = concrete.Scanner
 	r.Zizmor = concrete.Zizmor
 	return nil

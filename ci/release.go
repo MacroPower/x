@@ -1,10 +1,11 @@
 // Release orchestration for the monorepo's binary packages. Unlike the +check
 // functions in main.go (which run Taskfile targets inside devbox), these compose
-// the shared goreleaser toolchain directly -- including its folded-in cosign
-// signing and syft SBOM helpers -- to build, sign, and publish a release. The
-// pipeline is package-agnostic: the package to act on is resolved from a
-// release.yaml manifest (see packages.go), so adding a releasable package is a
-// matter of dropping a manifest, not editing this file.
+// shared toolchains directly. The goreleaser toolchain builds the binaries, and
+// it installs the cosign and syft that GoReleaser runs. The image toolchain
+// publishes and signs the container images. The pipeline is package-agnostic:
+// the package to act on is resolved from a release.yaml manifest (see
+// packages.go), so adding a releasable package is a matter of dropping a
+// manifest, not editing this file.
 //
 // A package is tagged <package>/vX.Y.Z (a Go submodule prefix). GoReleaser's
 // OSS build cannot strip that prefix (monorepo mode is Pro only), so GoReleaser
@@ -24,8 +25,7 @@ import (
 	"dagger.io/dagger/core"
 
 	"dagger/ci/internal/dagger/clients/goreleaser"
-
-	"golang.org/x/sync/errgroup"
+	"dagger/ci/internal/dagger/clients/image"
 )
 
 const (
@@ -157,7 +157,7 @@ func (m *Ci) SecurityImageSarif(
 
 	// The version only feeds cosmetic OCI labels on an image that is never
 	// published, so a fixed placeholder is fine.
-	variants, err := p.runtimeImages(ctx, dist, "0.0.0-scan")
+	variants, err := m.runtimeImages(ctx, p, dist, "0.0.0-scan")
 	if err != nil {
 		return nil, err
 	}
@@ -217,7 +217,7 @@ func (m *Ci) Release(
 		return nil, err
 	}
 
-	prerelease, err := m.Goreleaser.IsPrerelease(ctx, version)
+	prerelease, err := m.Image.IsPrerelease(ctx, version)
 	if err != nil {
 		return nil, fmt.Errorf("classify tag: %w", err)
 	}
@@ -320,10 +320,9 @@ func (m *Ci) publishRelease(
 }
 
 // publishImage builds the package's multi-arch container image from the dist
-// binaries, publishes it to the registry under the derived tags, signs the
-// digests with cosign keyless signing, and records the digests in
-// dist/digests.txt for attestation. Binary-only packages (no image block) are a
-// no-op: dist is returned unchanged with no digests.txt.
+// binaries, publishes and signs it through the image toolchain, and records the
+// digests in dist/digests.txt for attestation. Binary-only packages (no image
+// block) are a no-op: dist is returned unchanged with no digests.txt.
 func (m *Ci) publishImage(
 	ctx context.Context,
 	p *pkg,
@@ -337,34 +336,32 @@ func (m *Ci) publishImage(
 		return dist, nil
 	}
 
-	tags, err := m.Goreleaser.VersionTags(ctx, version)
+	tags, err := m.Image.VersionTags(ctx, version)
 	if err != nil {
 		return nil, fmt.Errorf("derive version tags: %w", err)
 	}
 
-	variants, err := p.runtimeImages(ctx, dist, version)
+	variants, err := m.runtimeImages(ctx, p, dist, version)
 	if err != nil {
 		return nil, err
 	}
 
-	digests, err := m.publishImages(ctx, p, variants, tags, registryUsername, registryPassword)
+	refs, err := m.Image.Publish(ctx, p.image.registry, tags, variants, image.ImagePublishOpts{
+		RegistryUsername: registryUsername,
+		RegistryPassword: registryPassword,
+		OidcRequestURL:   oidcRequestURL,
+		OidcRequestToken: oidcRequestToken,
+	})
 	if err != nil {
-		return nil, fmt.Errorf("publish images: %w", err)
+		return nil, fmt.Errorf("publish image: %w", err)
 	}
 
-	if err := m.signImages(ctx, p, digests, registryUsername, registryPassword, oidcRequestURL, oidcRequestToken); err != nil {
-		return nil, err
+	checksums, err := m.Image.FormatDigestChecksums(ctx, refs)
+	if err != nil {
+		return nil, fmt.Errorf("format digest checksums: %w", err)
 	}
 
-	if len(digests) > 0 {
-		checksums, err := m.Goreleaser.FormatDigestChecksums(ctx, digests)
-		if err != nil {
-			return nil, fmt.Errorf("format digest checksums: %w", err)
-		}
-		dist = dist.WithNewFile("digests.txt", checksums)
-	}
-
-	return dist, nil
+	return dist.WithNewFile("digests.txt", checksums), nil
 }
 
 // releaseAssets selects the GoReleaser artifacts to attach to the GitHub
@@ -410,8 +407,9 @@ func ghBinary() *core.File {
 
 // runtimeImages builds the package's multi-arch container image variants from a
 // GoReleaser dist directory. Each variant is debian-slim with the package's
-// declared runtime apt packages and the matching cross-compiled binary.
-func (p *pkg) runtimeImages(ctx context.Context, dist *core.Directory, version string) ([]*core.Container, error) {
+// declared runtime apt packages, the matching cross-compiled binary, and OCI
+// metadata.
+func (m *Ci) runtimeImages(ctx context.Context, p *pkg, dist *core.Directory, version string) ([]*core.Container, error) {
 	platforms := []struct {
 		platform core.Platform
 		goarch   string
@@ -428,13 +426,18 @@ func (p *pkg) runtimeImages(ctx context.Context, dist *core.Directory, version s
 			return nil, err
 		}
 
-		variants[i] = p.runtimeBase(pl.platform).
-			WithLabel("org.opencontainers.image.version", version).
-			WithLabel("org.opencontainers.image.created", created).
-			WithAnnotation("org.opencontainers.image.version", version).
-			WithAnnotation("org.opencontainers.image.created", created).
+		ctr := p.runtimeBase(pl.platform).
 			WithFile("/usr/local/bin/"+p.binary, bin).
 			WithEntrypoint([]string{p.binary})
+		variants[i] = m.Image.WithMetadata(ctr, image.ImageWithMetadataOpts{
+			Title:       p.name,
+			Description: p.image.description,
+			Source:      repoURL,
+			URL:         repoURL,
+			Version:     version,
+			Created:     created,
+			Licenses:    repoLicense,
+		})
 	}
 
 	return variants, nil
@@ -459,20 +462,10 @@ func (p *pkg) distBinary(ctx context.Context, dist *core.Directory, goarch strin
 }
 
 // runtimeBase returns a debian-slim container for the given platform with the
-// package's runtime apt packages installed and its OCI metadata applied. The
-// title is the package name and the repository-level OCI metadata (source, url,
-// license) is shared across packages; the description and runtime dependencies
-// come from the package's manifest.
+// runtime apt packages from the package's manifest installed.
 func (p *pkg) runtimeBase(platform core.Platform) *core.Container {
 	ctr := core.NewContainer(core.ContainerOpts{Platform: platform}).
-		From(debianImage).
-		WithLabel("org.opencontainers.image.title", p.name).
-		WithLabel("org.opencontainers.image.description", p.image.description).
-		WithLabel("org.opencontainers.image.source", repoURL).
-		WithLabel("org.opencontainers.image.url", repoURL).
-		WithLabel("org.opencontainers.image.licenses", repoLicense).
-		WithAnnotation("org.opencontainers.image.title", p.name).
-		WithAnnotation("org.opencontainers.image.source", repoURL)
+		From(debianImage)
 
 	if len(p.image.runtimeAptPackages) > 0 {
 		ctr = ctr.WithExec([]string{
@@ -484,88 +477,6 @@ func (p *pkg) runtimeBase(platform core.Platform) *core.Container {
 	}
 
 	return ctr
-}
-
-// publishImages publishes the pre-built image variants under each tag. Returns
-// the published digest references (one per tag,
-// e.g. "registry/image:tag@sha256:hex").
-func (m *Ci) publishImages(
-	ctx context.Context,
-	p *pkg,
-	variants []*core.Container,
-	tags []string,
-	registryUsername string,
-	registryPassword *core.Secret,
-) ([]string, error) {
-	publisher := core.NewContainer()
-	if registryPassword != nil {
-		host, err := m.Goreleaser.RegistryHost(ctx, p.image.registry)
-		if err != nil {
-			return nil, fmt.Errorf("resolve registry host: %w", err)
-		}
-		publisher = publisher.WithRegistryAuth(host, registryUsername, registryPassword)
-	}
-
-	// Publish a multi-arch manifest per tag concurrently.
-	digests := make([]string, len(tags))
-	g, gCtx := errgroup.WithContext(ctx)
-	for i, t := range tags {
-		ref := fmt.Sprintf("%s:%s", p.image.registry, t)
-		g.Go(func() error {
-			digest, err := publisher.Publish(gCtx, ref, core.ContainerPublishOpts{
-				PlatformVariants: variants,
-			})
-			if err != nil {
-				return fmt.Errorf("publish %s: %w", ref, err)
-			}
-			digests[i] = digest
-			return nil
-		})
-	}
-	if err := g.Wait(); err != nil {
-		return nil, err
-	}
-
-	return digests, nil
-}
-
-// signImages signs the published image digests with cosign keyless signing
-// (Fulcio + Rekor) via the goreleaser toolchain. Cosign's built-in GitHub
-// Actions provider uses the OIDC request URL and token to mint fresh tokens on
-// demand, avoiding expiry. Digests are deduplicated first since tags often
-// share a manifest. Does nothing when no OIDC token is provided.
-func (m *Ci) signImages(
-	ctx context.Context,
-	p *pkg,
-	digests []string,
-	registryUsername string,
-	registryPassword *core.Secret,
-	oidcRequestURL string,
-	oidcRequestToken *core.Secret,
-) error {
-	if oidcRequestToken == nil {
-		return nil
-	}
-
-	toSign, err := m.Goreleaser.DeduplicateDigests(ctx, digests)
-	if err != nil {
-		return fmt.Errorf("deduplicate digests: %w", err)
-	}
-
-	host := ""
-	if registryPassword != nil {
-		host, err = m.Goreleaser.RegistryHost(ctx, p.image.registry)
-		if err != nil {
-			return fmt.Errorf("resolve registry host: %w", err)
-		}
-	}
-
-	return m.Goreleaser.SignKeyless(ctx, toSign, oidcRequestURL, oidcRequestToken,
-		goreleaser.GoreleaserSignKeylessOpts{
-			RegistryHost:     host,
-			RegistryUsername: registryUsername,
-			RegistryPassword: registryPassword,
-		})
 }
 
 // optSecretVariable returns a [core.WithContainerFunc] that adds a secret
