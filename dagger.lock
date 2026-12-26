@@ -16,4 +16,5 @@
 ["","oci-sha",["public.ecr.aws/docker/library/debian:13-slim"],"sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979"]
 ["","oci-sha",["public.ecr.aws/docker/library/golang:1.27"],"sha256:3e9fdd830830e9c6005d172aefd8a14aa1fd193c9975c6cb244b7810173f6d1a"]
 ["","oci-sha",["public.ecr.aws/docker/library/node:24-slim"],"sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202"]
+["","vanity-url",["https://dagger.io/sdk/go"],"https://github.com/dagger/go-sdk"]
 ["","vanity-url",["https://dagger.io/sdk/helpers"],"https://github.com/dagger/sdk-helpers"]
