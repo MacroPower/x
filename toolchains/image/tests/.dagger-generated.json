@@ -4,6 +4,6 @@
     "cmd/tests-dispatch/main.go": "b0ae94ec7f4c4fb47888336f9d31fd7063b1cd1dae3d60ac8f01223eac3fcabe",
     "dagger.gen.go": "f8bbc7cdd5f1bce7df590a32eb2fc0b2eda60ac8d9b35caf1449c64e5d347d67",
     "internal/dagger/dagger.gen.go": "a70169eadf7d444c38c530358676cd65cea218198a83ebcc86f63b39ca692bbd",
-    "internal/dagger/entrypoint/main.dang": "403a43bb7e808570f973c1729599bf077d08b4190d655218f806bc8231f0dedf"
+    "internal/dagger/entrypoint/main.dang": "7a69639fc4e4f839396526a4fd27cd85c4a66bae2a7b0494efbd5610b049bdfa"
   }
 }
