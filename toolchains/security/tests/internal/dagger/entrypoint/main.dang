@@ -38,12 +38,12 @@ type Entrypoint implements ModuleEntrypoint {
         .withFunction(
           function("ScanImageGate", typeDef.withKind(TypeDefKind.VOID_KIND).withOptional(true))
             .withDescription("ScanImageGate verifies the gating image scan fails (returns an error) on a\nknown end-of-life image, proving --exit-code=1 is honored.")
-            .withSourceMap(sourceMap("main.go", 60, 1))
+            .withSourceMap(sourceMap("main.go", 64, 1))
         )
         .withFunction(
           function("ScanImageSarif", typeDef.withKind(TypeDefKind.VOID_KIND).withOptional(true))
             .withDescription("ScanImageSarif verifies the SARIF image scan produces structurally valid\nTrivy output without failing on findings (it omits --exit-code=1).")
-            .withSourceMap(sourceMap("main.go", 80, 1))
+            .withSourceMap(sourceMap("main.go", 84, 1))
         )
         .withFunction(
           function("ScanSourceClean", typeDef.withKind(TypeDefKind.VOID_KIND).withOptional(true))
@@ -53,7 +53,7 @@ type Entrypoint implements ModuleEntrypoint {
         .withFunction(
           function("ScanSourceSarif", typeDef.withKind(TypeDefKind.VOID_KIND).withOptional(true))
             .withDescription("ScanSourceSarif verifies the SARIF source scan produces structurally valid\nTrivy output.")
-            .withSourceMap(sourceMap("main.go", 70, 1))
+            .withSourceMap(sourceMap("main.go", 74, 1))
         )
         .withConstructor(function("", typeDef.withObject("Tests")))
     ]
