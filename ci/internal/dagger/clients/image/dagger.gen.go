@@ -23,6 +23,7 @@ type NodeClient = core.NodeClient
 type Platform = core.Platform
 type Secret = core.Secret
 type Service = core.Service
+type Void = core.Void
 
 // Client borrows a shared connection. Its API contains only the bound module.
 type Client struct{ *Query }

@@ -52,6 +52,7 @@ func (t *Tests) All(ctx context.Context) error {
 		{"publish", testPublish},
 		{"is-current", testIsCurrent},
 		{"failed-signature", testFailedSignature},
+		{"copy", testCopy},
 	}
 	for _, tc := range cases {
 		if err := tc.fn(ctx, module, service); err != nil {
@@ -198,6 +199,27 @@ func testFailedSignature(ctx context.Context, module *image.Image, service *core
 		return fmt.Errorf("%w: publish did not fail on the signature: %w", errUnexpected, err)
 	}
 	return expectTags(ctx, service, repository, []string{"v1.2.3"})
+}
+
+// testCopy copies an upstream image and verifies that the copy has the same
+// digest.
+func testCopy(ctx context.Context, module *image.Image, service *core.Service) error {
+	target := registry + "/mirror/registry:3"
+	if err := module.Copy(ctx, registryImage, target); err != nil {
+		return err
+	}
+	want, err := crane(ctx, service, "digest", registryImage)
+	if err != nil {
+		return fmt.Errorf("read upstream digest: %w", err)
+	}
+	got, err := crane(ctx, service, "digest", target)
+	if err != nil {
+		return fmt.Errorf("read digest of the copy: %w", err)
+	}
+	if got != want {
+		return fmt.Errorf("%w: digest %s, want %s", errUnexpected, got, want)
+	}
+	return nil
 }
 
 // fixture returns the platform variants of an image.

@@ -45,6 +45,7 @@ type functionSpec struct {
 
 var functions = []functionSpec{
 	{Name: "image", Receiver: "Image", FnName: "", Args: map[string]argumentSpec{"registryService": {Required: false, Default: "", Encoding: "string"}}},
+	{Name: "copy", Receiver: "Image", FnName: "Copy", Args: map[string]argumentSpec{"source": {Required: true, Default: "", Encoding: "string"}, "target": {Required: true, Default: "", Encoding: "string"}, "registryUsername": {Required: false, Default: "", Encoding: "string"}, "registryPassword": {Required: false, Default: "", Encoding: "string"}}},
 	{Name: "deduplicateDigests", Receiver: "Image", FnName: "DeduplicateDigests", Args: map[string]argumentSpec{"refs": {Required: true, Default: "", Encoding: "json"}}},
 	{Name: "formatDigestChecksums", Receiver: "Image", FnName: "FormatDigestChecksums", Args: map[string]argumentSpec{"refs": {Required: true, Default: "", Encoding: "json"}}},
 	{Name: "isCurrent", Receiver: "Image", FnName: "IsCurrent", Args: map[string]argumentSpec{"ref": {Required: true, Default: "", Encoding: "string"}, "definition": {Required: false, Default: "", Encoding: "string"}, "platform": {Required: false, Default: "\"linux/amd64\"", Encoding: "string"}, "registryUsername": {Required: false, Default: "", Encoding: "string"}, "registryPassword": {Required: false, Default: "", Encoding: "string"}}},
