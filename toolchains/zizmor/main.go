@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	defaultImage = "ghcr.io/zizmorcore/zizmor:1.33.1" // renovate: datasource=docker depName=ghcr.io/zizmorcore/zizmor
+	defaultImage = "ghcr.io/zizmorcore/zizmor:1.34.0" // renovate: datasource=docker depName=ghcr.io/zizmorcore/zizmor
 
 	defaultWorkflowsDir = ".github/workflows"
 )
