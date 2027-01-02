@@ -321,41 +321,41 @@
         }
       }
     },
-    "prettier@3.10.1": {
-      "last_modified": "2026-12-24T13:03:40Z",
-      "resolved": "github:NixOS/nixpkgs/c6886d43ba48ee635b6fdd0959ce725b4d72efd2#prettier",
+    "prettier@3.10.3": {
+      "last_modified": "2026-12-31T06:48:56Z",
+      "resolved": "github:NixOS/nixpkgs/2996381a2e5e795cb45c4fa0d24255d4684a71f1#prettier",
       "source": "devbox-search",
-      "version": "3.10.1",
+      "version": "3.10.3",
       "systems": {
         "aarch64-darwin": {
           "outputs": [
             {
               "name": "out",
-              "path": "/nix/store/57awrm063lrfrxwb84l0717f0gc8ra71-prettier-3.10.1",
+              "path": "/nix/store/nxfg3f606gj2rnbr9yhpjwnfqxkv6wg8-prettier-3.10.3",
               "default": true
             }
           ],
-          "store_path": "/nix/store/57awrm063lrfrxwb84l0717f0gc8ra71-prettier-3.10.1"
+          "store_path": "/nix/store/nxfg3f606gj2rnbr9yhpjwnfqxkv6wg8-prettier-3.10.3"
         },
         "aarch64-linux": {
           "outputs": [
             {
               "name": "out",
-              "path": "/nix/store/n1q91awn58mcn1y81zzzzi6mgyi7359v-prettier-3.10.1",
+              "path": "/nix/store/5jyq2vvas4rpa6xk48n1v84pqrj0qgji-prettier-3.10.3",
               "default": true
             }
           ],
-          "store_path": "/nix/store/n1q91awn58mcn1y81zzzzi6mgyi7359v-prettier-3.10.1"
+          "store_path": "/nix/store/5jyq2vvas4rpa6xk48n1v84pqrj0qgji-prettier-3.10.3"
         },
         "x86_64-linux": {
           "outputs": [
             {
               "name": "out",
-              "path": "/nix/store/fi4hbbj3x1grlsvglg2kj1d5xjy0zv0v-prettier-3.10.1",
+              "path": "/nix/store/d4axpv28s13pn7pzs626ax9vcijz7drq-prettier-3.10.3",
               "default": true
             }
           ],
-          "store_path": "/nix/store/fi4hbbj3x1grlsvglg2kj1d5xjy0zv0v-prettier-3.10.1"
+          "store_path": "/nix/store/d4axpv28s13pn7pzs626ax9vcijz7drq-prettier-3.10.3"
         }
       }
     }
